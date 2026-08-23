@@ -64,28 +64,7 @@ debug_*.py
 test_*.py
 validate_*.py
 fix_*.py
-*_SUMMARY.md
-*_FIXED.md
-*_COMPLETE.md
-demo.js
-docker_run_commands.txt
-generate_pdf.py
-ADMIN_ACCESS_GUIDE.md
-CLEANUP_GUIDE.md
-
-# Documentation duplicates (keep only in docs/ folder)
-/USER_MANUAL.md
-/USER_MANUAL.pdf
-
-# Generated documentation files (can be regenerated)
-TECHNICAL_DOCUMENTATION*.md
-TECHNICAL_DOCUMENTATION*.html
-generate_documentation.py
-open_documentation.bat
-DOCUMENTATION_README.md
-
-# Docker
-.dockerignore
+extra/*
 
 # Node modules (if any)
 node_modules/
