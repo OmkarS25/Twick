@@ -49,10 +49,6 @@ RUN chmod -R 755 /app/media \
 # Collect static files
 RUN python manage.py collectstatic --noinput
 
-# Run database migrations
-RUN python manage.py makemigrations
-RUN python manage.py migrate
-
 # Create a non-root user for security
 RUN adduser --disabled-password --gecos '' django \
     && chown -R django:django /app

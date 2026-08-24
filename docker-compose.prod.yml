@@ -11,22 +11,29 @@ services:
     volumes:
       - ./media:/app/media
       - ./staticfiles:/app/staticfiles
+    env_file:
+      - .env
     environment:
       - DJANGO_SETTINGS_MODULE=twick.settings
       - DEBUG=0
+      - POSTGRES_HOST=db
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
   db:
-    image: postgres:15-alpine
+    image: postgres:16-alpine
     container_name: twick_postgres_prod
-    environment:
-      POSTGRES_DB: twick
-      POSTGRES_USER: twick_user
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-your_secure_password_here}
+    env_file:
+      - .env
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
   nginx:
