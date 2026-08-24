@@ -64,7 +64,12 @@ debug_*.py
 test_*.py
 validate_*.py
 fix_*.py
-extra/*
+
+# Local archive (dev scaffolding, reports, one-time artifacts - never commit)
+archive/
+
+# Data migration fixture (contains user data + password hashes)
+data.json
 
 # Node modules (if any)
 node_modules/
