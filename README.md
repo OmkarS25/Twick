@@ -101,6 +101,8 @@ Deep dives live in [`docs/`](docs/):
 |---|---|
 | [`docs/report.md`](docs/report.md) | Full project report — architecture, database design, implementation, testing strategy |
 | [`docs/postgres-migration.md`](docs/postgres-migration.md) | Why and how the project migrated from SQLite to PostgreSQL, including Docker concepts (healthchecks, volumes, build-vs-runtime) |
+| [`docs/docker-flow.md`](docs/docker-flow.md) | How the Docker setup works — file responsibilities, dev vs prod, startup flow, command guide |
+| [`docs/line-endings.md`](docs/line-endings.md) | Line-ending management with `core.autocrlf` + `.gitattributes` (and why manual fixing is an anti-pattern) |
 | [`docs/diagrams/`](docs/diagrams/) | ER diagrams, system architecture, use-case & activity diagrams, gantt charts |
 
 ## Environment Variables
