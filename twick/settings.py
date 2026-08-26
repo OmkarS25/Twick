@@ -21,12 +21,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-vd23do(5n$2frj=%sf51@=r90)7m)jh)k-=pkchv-ll!ktlk3i"
+# Set SECRET_KEY env var in production (e.g. in the Render dashboard)
+SECRET_KEY = os.environ.get(
+    "SECRET_KEY",
+    "django-insecure-vd23do(5n$2frj=%sf51@=r90)7m)jh)k-=pkchv-ll!ktlk3i",
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get("DEBUG", "True") == "True"
 
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'testserver']
+# Comma-separated list, e.g. ALLOWED_HOSTS=twick.onrender.com,twick.com
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
+    if h.strip()
+]
 
 
 # Application definition
@@ -43,6 +52,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -82,8 +92,34 @@ DATABASES = {
         "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "twick_password"),
         "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+        # Cloud providers (e.g. Neon) require TLS.
+        # Neon's pooler doesn't support search_path as a startup parameter,
+        # so search_path is set via a connection_created signal below.
+        **(
+            {"OPTIONS": {"sslmode": "require"}}
+            if os.environ.get("POSTGRES_SSL") == "true"
+            else {}
+        ),
+        # Reuse connections to avoid re-running the search_path fix every request
+        **(
+            {"CONN_MAX_AGE": 60}
+            if os.environ.get("POSTGRES_SSL") == "true"
+            else {}
+        ),
     }
 }
+
+# Neon's PgBouncer pooler blocks search_path as a startup parameter.
+# Workaround: set it after each connection is established.
+if os.environ.get("POSTGRES_SSL") == "true":
+    from django.db.backends.signals import connection_created
+
+    def _set_public_search_path(sender, connection, **kwargs):
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute("SET search_path TO public")
+
+    connection_created.connect(_set_public_search_path)
 
 
 # Password validation
@@ -124,6 +160,14 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+
+# Serve static files efficiently without Nginx (Render free tier).
+# Only active when DEBUG=False so local dev stays simple.
+if not DEBUG:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
 
 # Media files
 MEDIA_URL = "/media/"
