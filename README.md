@@ -33,6 +33,32 @@ docker compose up -d --build
 
 Migrations run automatically on container startup. Data persists across restarts in the `postgres_data` volume.
 
+### Checking if Docker & the app are running
+
+```bash
+docker info          # prints system info → Docker engine is running (error → start Docker Desktop)
+docker compose ps    # both containers "Up ... (healthy)" → app is live
+```
+
+If Docker Desktop isn't started:
+
+```powershell
+Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"   # wait ~30s, re-check with docker info
+```
+
+### Day-to-day commands
+
+```bash
+docker compose up -d --build     # build + start everything (first time / after code changes)
+docker compose up -d             # start already-built containers
+docker compose restart web       # restart app after config/model changes
+docker compose logs -f web       # watch Django output/errors
+docker compose ps                # status incl. health
+docker compose down              # stop everything (data is kept)
+```
+
+> **Data safety:** stopping/removing containers never deletes data — it lives in the `postgres_data` volume. Only `docker compose down -v` destroys it. Use `down -v` only when you want a truly fresh database.
+
 ### Local development (without the web container)
 
 ```bat
