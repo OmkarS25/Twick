@@ -1017,3 +1017,71 @@ EXPOSE 8000
 # Run Gunicorn
 CMD ["gunicorn", "twick.wsgi:application", "--bind", "0.0.0.0:8000"]
 ```
+
+# Appendix B: Recent Platform Enhancements
+
+The deployed project has evolved beyond the original implementation described
+above. The current codebase adds the following production-oriented features.
+
+## B.1 RustFS object storage
+
+Uploaded images and videos are no longer tied to a container-local `media/`
+directory. Django uses `django-storages` with a RustFS S3-compatible backend
+(`twick/storage.py`) and stores files in the `twick-media` bucket. The bucket is
+created lazily on the first upload, and media URLs are rendered against the
+browser-facing storage endpoint.
+
+Both Docker Compose profiles run a `rustfs/rustfs:latest` service with a
+persistent `s3data` volume and a health check. Uploaded media is deleted when its
+database row is deleted or replaced, preventing orphaned objects.
+
+## B.2 Idempotent demo seeding
+
+The showcase database is committed as `tweet/fixtures/demo_data.json`, with its
+media bundled in `demo_media/`. `python manage.py seed_demo_data` loads the
+fixture, repairs derived data (follow graph, hashtag counters, mentions),
+uploads missing media, and creates a demo administrator. It runs after every
+migration in `start.sh` and `start.prod.sh`, so a fresh volume immediately shows
+the full project.
+
+Demo credentials: `demo` / `twickdemo`.
+
+## B.3 Vercel / stateless deployment
+
+Vercel cannot run PostgreSQL or RustFS containers. The project therefore
+supports:
+
+- an external `DATABASE_URL`/`POSTGRES_URL` for PostgreSQL;
+- an external S3-compatible endpoint for media;
+- SQLite in `/tmp` as a self-contained fallback;
+- `DemoSeedMiddleware`, which runs migrations and the demo seed on the first
+  request of a fresh function instance;
+- `vercel.json` and `.vercelignore` for function bundling and deployment size.
+
+This keeps the demo available even when the platform discards the filesystem
+between cold starts, while an external database remains the recommended setup.
+
+## B.4 Additional reliability fixes
+
+- follow relationships are synchronised between `Follow` and the legacy profile
+  relation, with a data migration backfilling old rows;
+- private-tweet permissions use the canonical follow table;
+- missing follower/following/blocked/muted/advanced-search/password-reset pages
+  were added;
+- conversation unread counts use valid ORM queries and chat messages render
+  oldest-first;
+- hashtag counters are correct on edits and deletion;
+- hashtag/mention rendering escapes user text before generating links;
+- production Docker startup runs migrations, demo seeding, and collectstatic
+  before Gunicorn;
+- PostgreSQL has memory/OOM tuning, health checks, and a tuned configuration
+  file.
+
+## B.5 Verification summary
+
+- 11 automated tests pass on SQLite and PostgreSQL;
+- `manage.py check` reports no issues;
+- `makemigrations --check` reports no pending model changes;
+- the Docker development stack builds and reports healthy;
+- the production image builds and starts Gunicorn as a non-root user;
+- RustFS upload/read/delete was tested against the running container.

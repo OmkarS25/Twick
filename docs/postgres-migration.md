@@ -2,6 +2,12 @@
 
 This document explains the complete migration of the Twick project from SQLite to PostgreSQL (running in a Docker container) — what was changed, why each change was made, what you can learn from it, and how to operate the project going forward.
 
+> **Historical note:** this guide describes the original SQLite → PostgreSQL
+> migration. The stack has since gained RustFS object storage, idempotent demo
+> seeding, PostgreSQL tuning (`infra/postgres/postgresql.dev.conf`), and a
+> Vercel deployment path. See [`docker-flow.md`](docker-flow.md) and the
+> repository `README.md` for the current architecture.
+
 ---
 
 ## Table of Contents
