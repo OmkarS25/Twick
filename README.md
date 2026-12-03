@@ -13,6 +13,7 @@ Twick lets users post tweets, like and comment, follow other users, exchange dir
 - 🔔 **Notifications** — real-time alerts for likes, comments, follows
 - #️⃣ **Discovery** — hashtag support, trending topics, full-text search
 - 🖼️ **Profiles** — avatars, cover photos, bio
+- 🗄️ **Object storage** — images and videos uploaded to an S3-compatible RustFS bucket
 - 🐳 **One-command deployment** — Docker Compose with health-checked startup ordering
 
 ## Quick Start
@@ -32,6 +33,73 @@ docker compose up -d --build
 ```
 
 Migrations run automatically on container startup. Data persists across restarts in the `postgres_data` volume.
+
+### Media storage (RustFS)
+
+The stack includes a RustFS container (`rustfs/rustfs:latest`), an S3-compatible
+object store. Django uploads every image/video (tweets, avatars, covers, DM
+attachments, group avatars) to the `twick-media` bucket instead of the local
+`media/` directory.
+
+- **S3 API:** http://localhost:9000 (`S3_API_PORT`, default `9000`)
+- **Console:** http://localhost:9001 (`S3_CONSOLE_PORT`, default `9001`)
+- **Bucket:** `twick-media`, created automatically on the first upload
+
+The bucket is public-read so plain `<img>`/`<video>` tags work. Set
+`S3_QUERYSTRING_AUTH=1` if you want signed URLs instead (you will then also need
+a publicly reachable storage endpoint; the default `S3_PUBLIC_DOMAIN` assumes a
+public bucket).
+
+If another stack already owns ports 9000/9001, set `S3_API_PORT`,
+`S3_CONSOLE_PORT`, and `S3_PUBLIC_DOMAIN` in `.env` (the repository's local
+`.env` uses 9002/9003 for that reason).
+
+### Demo data is restored on every start
+
+The showcase database is committed as a normal Django fixture:
+
+- `tweet/fixtures/demo_data.json` — users, profiles, tweets, comments, hashtags,
+  conversations, messages, notifications, etc.
+- `demo_media/` — the images/videos/PDFs referenced by that fixture.
+
+`start.sh` / `start.prod.sh` run `python manage.py seed_demo_data` after every
+migration. The command is idempotent: it updates fixture rows, creates missing
+profiles, repairs follow/hashtag relations, uploads any missing media to the
+configured storage, and creates a demo admin account.
+
+```text
+demo / twickdemo          (superuser)
+karan / twickdemo         (original showcase users also use twickdemo)
+karan_patel / twickdemo
+omkar_sahasrabuddhe / twickdemo
+testuser / twickdemo
+KaranPatel / twickdemo
+ansh_jayswal / twickdemo
+```
+
+Override with `DEMO_ADMIN_USERNAME`, `DEMO_ADMIN_PASSWORD`,
+`DEMO_ADMIN_EMAIL`, or disable demo seeding with `SEED_DEMO_DATA=0`. Set
+`DEMO_RESET_PASSWORDS=1` to reset fixture users to `DEMO_USER_PASSWORD` at
+startup (useful if you changed a password during a demo).
+
+### Vercel
+
+Vercel cannot run the Postgres or RustFS containers, and its filesystem is
+stateless. The project includes `vercel.json` and a Vercel-aware settings path:
+
+1. Add an external database (Vercel Postgres, Neon, Supabase, …) and set
+   `DATABASE_URL` in the Vercel project.
+2. Add any S3-compatible bucket (RustFS, Cloudflare R2, AWS S3, …) and set
+   `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and
+   `S3_PUBLIC_DOMAIN`.
+3. Deploy the repository. Vercel detects `manage.py` / `twick/wsgi.py`, runs
+   `collectstatic`, and serves static files from its CDN.
+
+If `DATABASE_URL` is absent on Vercel, the app falls back to SQLite under
+`/tmp/twick/db.sqlite3`. That database disappears with a cold start, so
+`DemoSeedMiddleware` runs migrations + the fixture loader again on the next
+cold start. This is what makes the demo survive Vercel's stateless model, but
+an external `DATABASE_URL` is strongly recommended for real use.
 
 ### Checking if Docker & the app are running
 
@@ -92,6 +160,7 @@ Startup order is enforced twice for reliability:
 |---|---|
 | Backend | Python 3.12, Django 5.1 |
 | Database | PostgreSQL 16 (psycopg 3) |
+| Media storage | RustFS (S3-compatible) via django-storages + boto3 |
 | Frontend | Django templates, Bootstrap 5 |
 | Deployment | Docker, Docker Compose, Gunicorn (prod), Nginx (prod) |
 
@@ -107,9 +176,15 @@ twick/
 ├── Dockerfile.prod            # Production image (multi-stage, gunicorn)
 ├── docker-compose.yml         # Dev stack (web + postgres)
 ├── docker-compose.prod.yml    # Prod stack (web + postgres + nginx + redis)
-├── start.sh                   # Container entrypoint (wait-for-db, migrate, serve)
-├── twick/                     # Project configuration (settings, urls, wsgi)
+├── start.sh                   # Container entrypoint (wait-for-db, migrate, seed, serve)
+├── start.prod.sh              # Production entrypoint (migrate, seed, gunicorn)
+├── vercel.json                # Vercel function bundle configuration
+├── demo_media/                # Showcase media uploaded by the seed command
+├── infra/postgres/            # Tuned PostgreSQL configuration
+├── nginx/                     # Production Nginx reverse proxy config
+├── twick/                     # Project configuration (settings, urls, wsgi, middleware)
 ├── tweet/                     # Main application (models, views, signals, templatetags)
+│   └── fixtures/              # demo_data.json showcase fixture
 ├── templates/                 # Project-level templates
 ├── static/                    # CSS / images
 ├── documentation_site/        # Generated HTML documentation
@@ -142,5 +217,18 @@ All configuration is environment-driven (see `.env.example`):
 | `POSTGRES_PASSWORD` | — | Database password (**set your own**) |
 | `POSTGRES_HOST` | `localhost` | `db` when running via Docker Compose |
 | `POSTGRES_PORT` | `5432` | Postgres port |
+| `S3_BUCKET` | `twick-media` | RustFS bucket for uploads |
+| `S3_ACCESS_KEY` | `twick` | RustFS access key |
+| `S3_SECRET_KEY` | — | RustFS secret key (**set your own**) |
+| `S3_API_PORT` | `9000` | Host port for the RustFS S3 API |
+| `S3_CONSOLE_PORT` | `9001` | Host port for the RustFS console |
+| `S3_PUBLIC_DOMAIN` | `localhost:9000/twick-media` | Browser-facing host/path for media URLs |
+| `S3_PUBLIC_PROTOCOL` | `http:` | Protocol used in media URLs |
+| `S3_QUERYSTRING_AUTH` | `0` | `1` = signed/private media URLs |
+| `SEED_DEMO_DATA` | `1` | Load the committed demo fixture on startup |
+| `DEMO_ADMIN_USERNAME` | `demo` | Demo admin username |
+| `DEMO_ADMIN_PASSWORD` | `twickdemo` | Demo admin password (**change for public deployments**) |
+| `DEMO_RESET_PASSWORDS` | `0` | `1` = reset fixture users to `DEMO_USER_PASSWORD` |
+| `DATABASE_URL` | — | External Postgres URL (recommended on Vercel) |
 
 > ⚠️ The real `.env` is gitignored — never commit credentials.

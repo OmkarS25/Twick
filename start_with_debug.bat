@@ -14,7 +14,7 @@ if %errorlevel% neq 0 (
 echo.
 echo ⏳ Waiting for PostgreSQL to accept connections...
 :waitdb
-docker compose exec -T db pg_isready -U twick_user -d twick >nul 2>&1
+docker compose exec -T db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >nul 2>&1
 if %errorlevel% neq 0 (
     timeout /t 2 /nobreak >nul
     goto waitdb
@@ -40,12 +40,17 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo 🧪 Testing notifications and messages...
-python manage.py test_notifications
+echo 🌱 Loading demo data...
+python manage.py seed_demo_data
+if %errorlevel% neq 0 (
+    echo ❌ Demo data seeding failed!
+    pause
+    exit /b 1
+)
 
 echo.
-echo 🔧 Fixing start conversation functionality...
-python fix_start_conversation.py
+echo 🧪 Testing notifications and messages...
+python manage.py test_notifications
 
 echo.
 echo 🌐 Starting development server...

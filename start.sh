@@ -31,8 +31,14 @@ echo "Database is ready!"
 
 # Run migrations
 echo "Running database migrations..."
-python manage.py makemigrations
-python manage.py migrate
+python manage.py migrate --noinput
+
+# Load the committed demo fixture (idempotent) so a fresh/ephemeral database
+# always shows the showcase data. Set SEED_DEMO_DATA=0 to disable.
+if [ "${SEED_DEMO_DATA:-1}" = "1" ]; then
+  echo "Loading demo data..."
+  python manage.py seed_demo_data
+fi
 
 # Collect static files (in case of changes)
 echo "Collecting static files..."

@@ -21,3 +21,10 @@
 *.woff2 binary
 *.sqlite3 binary
 *.pdf binary
+*.mp4 binary
+*.webm binary
+*.mov binary
+*.avi binary
+*.mp3 binary
+*.wav binary
+*.ogg binary

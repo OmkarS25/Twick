@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "twick/wsgi.py": {
+      "maxDuration": 60,
+      "includeFiles": "{demo_media/**,tweet/fixtures/**,templates/**,tweet/templates/**,static/**}"
+    }
+  }
+}

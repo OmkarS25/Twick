@@ -1,0 +1,19 @@
+# Keep Vercel's upload small. Django/Vercel runs collectstatic automatically,
+# so staticfiles/ is generated during the build.
+.git/
+.github/
+.vscode/
+.idea/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.log
+db.sqlite3
+media/
+staticfiles/
+archive/
+docs/
+documentation_site/
+.env
+.env.*
+!.env.example

@@ -1,0 +1,1380 @@
+[
+  {
+    "model": "tweet.hashtag",
+    "pk": 1,
+    "fields": {
+      "name": "india",
+      "created_at": "2025-07-06T17:40:02.241Z",
+      "tweet_count": 1
+    }
+  },
+  {
+    "model": "tweet.hashtag",
+    "pk": 2,
+    "fields": {
+      "name": "twick",
+      "created_at": "2025-07-06T17:40:02.255Z",
+      "tweet_count": 1
+    }
+  },
+  {
+    "model": "tweet.hashtag",
+    "pk": 3,
+    "fields": {
+      "name": "test",
+      "created_at": "2026-12-03T02:54:46.252Z",
+      "tweet_count": 0
+    }
+  },
+  {
+    "model": "tweet.tweethashtag",
+    "pk": 1,
+    "fields": {
+      "tweet": 9,
+      "hashtag": 1,
+      "created_at": "2025-07-06T17:40:02.246Z"
+    }
+  },
+  {
+    "model": "tweet.tweethashtag",
+    "pk": 2,
+    "fields": {
+      "tweet": 9,
+      "hashtag": 2,
+      "created_at": "2025-07-06T17:40:02.260Z"
+    }
+  },
+  {
+    "model": "tweet.trendinghashtag",
+    "pk": 1,
+    "fields": {
+      "hashtag": 1,
+      "trend_score": 11.0,
+      "tweets_last_24h": 1,
+      "tweets_last_week": 1,
+      "last_updated": "2025-07-07T01:59:24.996Z"
+    }
+  },
+  {
+    "model": "tweet.trendinghashtag",
+    "pk": 2,
+    "fields": {
+      "hashtag": 2,
+      "trend_score": 11.0,
+      "tweets_last_24h": 1,
+      "tweets_last_week": 1,
+      "last_updated": "2025-07-07T01:59:25.007Z"
+    }
+  },
+  {
+    "model": "tweet.popularsearch",
+    "pk": 1,
+    "fields": {
+      "query": "#django",
+      "search_count": 6,
+      "last_searched": "2025-07-06T17:06:35.414Z"
+    }
+  },
+  {
+    "model": "tweet.popularsearch",
+    "pk": 2,
+    "fields": {
+      "query": "#bajrangbali",
+      "search_count": 2,
+      "last_searched": "2025-08-13T09:12:39.020Z"
+    }
+  },
+  {
+    "model": "tweet.popularsearch",
+    "pk": 3,
+    "fields": {
+      "query": "#india",
+      "search_count": 4,
+      "last_searched": "2025-08-13T09:13:00.262Z"
+    }
+  },
+  {
+    "model": "tweet.popularsearch",
+    "pk": 4,
+    "fields": {
+      "query": "#ban",
+      "search_count": 1,
+      "last_searched": "2025-08-13T09:06:45.657Z"
+    }
+  },
+  {
+    "model": "tweet.popularsearch",
+    "pk": 5,
+    "fields": {
+      "query": "karan",
+      "search_count": 1,
+      "last_searched": "2026-07-09T07:06:16.667Z"
+    }
+  },
+  {
+    "model": "auth.user",
+    "fields": {
+      "password": "pbkdf2_sha256$870000$8oCGQLJlBMMWTwzaiYumj5$sWsbOux2mZpuX5tq86n7duHgfv6A/3F5FUrCCm3hTpQ=",
+      "last_login": "2026-08-26T13:00:02.528Z",
+      "is_superuser": true,
+      "username": "karan",
+      "first_name": "",
+      "last_name": "",
+      "email": "mpkaranpatel001018@gmail.com",
+      "is_staff": true,
+      "is_active": true,
+      "date_joined": "2025-07-05T15:53:36.201Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "auth.user",
+    "fields": {
+      "password": "pbkdf2_sha256$870000$8oCGQLJlBMMWTwzaiYumj5$sWsbOux2mZpuX5tq86n7duHgfv6A/3F5FUrCCm3hTpQ=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "karan_patel",
+      "first_name": "Karan",
+      "last_name": "Patel",
+      "email": "mpkaranpatel001018@gmail.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2025-07-06T03:08:51.373Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "auth.user",
+    "fields": {
+      "password": "pbkdf2_sha256$870000$8oCGQLJlBMMWTwzaiYumj5$sWsbOux2mZpuX5tq86n7duHgfv6A/3F5FUrCCm3hTpQ=",
+      "last_login": "2026-09-21T10:19:57.747Z",
+      "is_superuser": true,
+      "username": "omkar_sahasrabuddhe",
+      "first_name": "Omkar",
+      "last_name": "Sahasrabuddhe",
+      "email": "collegeomkar0@gmail.com",
+      "is_staff": true,
+      "is_active": true,
+      "date_joined": "2025-07-06T03:56:18Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "auth.user",
+    "fields": {
+      "password": "pbkdf2_sha256$870000$8oCGQLJlBMMWTwzaiYumj5$sWsbOux2mZpuX5tq86n7duHgfv6A/3F5FUrCCm3hTpQ=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "testuser",
+      "first_name": "Test",
+      "last_name": "User",
+      "email": "test@example.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2025-07-06T06:01:56.966Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "auth.user",
+    "fields": {
+      "password": "pbkdf2_sha256$870000$8oCGQLJlBMMWTwzaiYumj5$sWsbOux2mZpuX5tq86n7duHgfv6A/3F5FUrCCm3hTpQ=",
+      "last_login": "2025-07-08T14:22:19Z",
+      "is_superuser": false,
+      "username": "KaranPatel",
+      "first_name": "",
+      "last_name": "",
+      "email": "mpkaranpatel001018@gmail.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2025-07-06T08:47:43Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "auth.user",
+    "fields": {
+      "password": "pbkdf2_sha256$870000$8oCGQLJlBMMWTwzaiYumj5$sWsbOux2mZpuX5tq86n7duHgfv6A/3F5FUrCCm3hTpQ=",
+      "last_login": "2025-07-24T09:55:02.362Z",
+      "is_superuser": false,
+      "username": "ansh_jayswal",
+      "first_name": "Ansh",
+      "last_name": "Jayswal",
+      "email": "anshatcollege@gmail.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2025-07-24T09:55:01.219Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 1,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#django",
+      "search_type": "general",
+      "results_count": 0,
+      "created_at": "2025-07-06T17:06:16.477Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 2,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#django",
+      "search_type": "users",
+      "results_count": 0,
+      "created_at": "2025-07-06T17:06:19.485Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 3,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#django",
+      "search_type": "tweets",
+      "results_count": 0,
+      "created_at": "2025-07-06T17:06:21.284Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 4,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#django",
+      "search_type": "hashtags",
+      "results_count": 0,
+      "created_at": "2025-07-06T17:06:24.156Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 5,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#django",
+      "search_type": "hashtags",
+      "results_count": 0,
+      "created_at": "2025-07-06T17:06:31.110Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 6,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#django",
+      "search_type": "tweets",
+      "results_count": 0,
+      "created_at": "2025-07-06T17:06:35.402Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 7,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#bajrangbali",
+      "search_type": "general",
+      "results_count": 0,
+      "created_at": "2025-07-20T09:38:47.164Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 8,
+    "fields": {
+      "user": [
+        "ansh_jayswal"
+      ],
+      "query": "#india",
+      "search_type": "",
+      "results_count": 0,
+      "created_at": "2025-07-24T10:00:17.740Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 9,
+    "fields": {
+      "user": [
+        "ansh_jayswal"
+      ],
+      "query": "#india",
+      "search_type": "general",
+      "results_count": 0,
+      "created_at": "2025-07-24T10:00:47.478Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 10,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#ban",
+      "search_type": "general",
+      "results_count": 0,
+      "created_at": "2025-08-13T09:06:45.643Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 11,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#bajrangbali",
+      "search_type": "general",
+      "results_count": 0,
+      "created_at": "2025-08-13T09:12:39.010Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 12,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#india",
+      "search_type": "general",
+      "results_count": 0,
+      "created_at": "2025-08-13T09:12:47.057Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 13,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "query": "#india",
+      "search_type": "general",
+      "results_count": 0,
+      "created_at": "2025-08-13T09:13:00.253Z"
+    }
+  },
+  {
+    "model": "tweet.searchquery",
+    "pk": 14,
+    "fields": {
+      "user": [
+        "omkar_sahasrabuddhe"
+      ],
+      "query": "karan",
+      "search_type": "general",
+      "results_count": 0,
+      "created_at": "2026-07-09T07:06:16.625Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 1,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "direct_message",
+      "message": "karan sent you a message",
+      "tweet": null,
+      "comment": null,
+      "direct_message": 1,
+      "is_read": true,
+      "created_at": "2025-07-06T18:04:17.821Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 2,
+    "fields": {
+      "recipient": [
+        "karan"
+      ],
+      "sender": [
+        "omkar_sahasrabuddhe"
+      ],
+      "notification_type": "direct_message",
+      "message": "omkar_sahasrabuddhe sent you a message",
+      "tweet": null,
+      "comment": null,
+      "direct_message": 2,
+      "is_read": true,
+      "created_at": "2025-07-07T01:58:18.090Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 3,
+    "fields": {
+      "recipient": [
+        "karan"
+      ],
+      "sender": [
+        "omkar_sahasrabuddhe"
+      ],
+      "notification_type": "direct_message",
+      "message": "omkar_sahasrabuddhe sent you a message",
+      "tweet": null,
+      "comment": null,
+      "direct_message": 3,
+      "is_read": true,
+      "created_at": "2025-07-07T01:58:48.495Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 4,
+    "fields": {
+      "recipient": [
+        "karan"
+      ],
+      "sender": [
+        "omkar_sahasrabuddhe"
+      ],
+      "notification_type": "direct_message",
+      "message": "omkar_sahasrabuddhe sent you a message",
+      "tweet": null,
+      "comment": null,
+      "direct_message": 4,
+      "is_read": true,
+      "created_at": "2025-07-07T01:59:14.520Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 5,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 10,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:57:26.672Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 6,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 7,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:58:03.801Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 7,
+    "fields": {
+      "recipient": [
+        "karan"
+      ],
+      "sender": [
+        "omkar_sahasrabuddhe"
+      ],
+      "notification_type": "direct_message",
+      "message": "omkar_sahasrabuddhe sent you a message",
+      "tweet": null,
+      "comment": null,
+      "direct_message": 5,
+      "is_read": true,
+      "created_at": "2025-07-08T09:58:20.899Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 8,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:07.340Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 9,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:11.429Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 10,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:30.955Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 11,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:33.222Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 12,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:33.599Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 13,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:35.067Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 14,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:35.442Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 15,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:35.811Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 16,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:36.320Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 17,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:36.658Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 18,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-08T09:59:43.169Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 19,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 11,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-09T08:23:05.782Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 20,
+    "fields": {
+      "recipient": [
+        "karan"
+      ],
+      "sender": [
+        "ansh_jayswal"
+      ],
+      "notification_type": "comment",
+      "message": "ansh_jayswal commented on your tweet",
+      "tweet": 9,
+      "comment": 3,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-07-24T09:59:05.364Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 21,
+    "fields": {
+      "recipient": [
+        "karan"
+      ],
+      "sender": [
+        "ansh_jayswal"
+      ],
+      "notification_type": "direct_message",
+      "message": "ansh_jayswal sent you a message",
+      "tweet": null,
+      "comment": null,
+      "direct_message": 6,
+      "is_read": true,
+      "created_at": "2025-07-24T09:59:54.006Z"
+    }
+  },
+  {
+    "model": "tweet.notification",
+    "pk": 22,
+    "fields": {
+      "recipient": [
+        "omkar_sahasrabuddhe"
+      ],
+      "sender": [
+        "karan"
+      ],
+      "notification_type": "like",
+      "message": "karan liked your tweet",
+      "tweet": 7,
+      "comment": null,
+      "direct_message": null,
+      "is_read": true,
+      "created_at": "2025-09-20T05:59:43.933Z"
+    }
+  },
+  {
+    "model": "tweet.directmessage",
+    "pk": 1,
+    "fields": {
+      "conversation": 1,
+      "sender": [
+        "karan"
+      ],
+      "content": "hi",
+      "message_type": "text",
+      "image": "",
+      "video": "",
+      "audio": "",
+      "file": "",
+      "sent_at": "2025-07-06T18:04:17.802Z",
+      "edited_at": null,
+      "is_edited": false,
+      "reply_to": null,
+      "read_by": [
+        [
+          "omkar_sahasrabuddhe"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.directmessage",
+    "pk": 2,
+    "fields": {
+      "conversation": 1,
+      "sender": [
+        "omkar_sahasrabuddhe"
+      ],
+      "content": "",
+      "message_type": "image",
+      "image": "dm_images/1634279430877_14.jpg",
+      "video": "",
+      "audio": "",
+      "file": "",
+      "sent_at": "2025-07-07T01:58:18.071Z",
+      "edited_at": null,
+      "is_edited": false,
+      "reply_to": null,
+      "read_by": [
+        [
+          "karan"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.directmessage",
+    "pk": 3,
+    "fields": {
+      "conversation": 1,
+      "sender": [
+        "omkar_sahasrabuddhe"
+      ],
+      "content": "hi",
+      "message_type": "video",
+      "image": "",
+      "video": "dm_videos/vegeta-ultra-ego.3840x2160.mp4",
+      "audio": "",
+      "file": "",
+      "sent_at": "2025-07-07T01:58:48.473Z",
+      "edited_at": null,
+      "is_edited": false,
+      "reply_to": null,
+      "read_by": [
+        [
+          "karan"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.directmessage",
+    "pk": 4,
+    "fields": {
+      "conversation": 1,
+      "sender": [
+        "omkar_sahasrabuddhe"
+      ],
+      "content": "",
+      "message_type": "file",
+      "image": "",
+      "video": "",
+      "audio": "",
+      "file": "dm_files/Term_Registration_Process_for_Semester_7.pdf",
+      "sent_at": "2025-07-07T01:59:14.501Z",
+      "edited_at": null,
+      "is_edited": false,
+      "reply_to": null,
+      "read_by": [
+        [
+          "karan"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.directmessage",
+    "pk": 5,
+    "fields": {
+      "conversation": 1,
+      "sender": [
+        "omkar_sahasrabuddhe"
+      ],
+      "content": "Hey buddy. Hello....................",
+      "message_type": "text",
+      "image": "",
+      "video": "",
+      "audio": "",
+      "file": "",
+      "sent_at": "2025-07-08T09:58:20.881Z",
+      "edited_at": null,
+      "is_edited": false,
+      "reply_to": null,
+      "read_by": [
+        [
+          "karan"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.directmessage",
+    "pk": 6,
+    "fields": {
+      "conversation": 2,
+      "sender": [
+        "ansh_jayswal"
+      ],
+      "content": "hi",
+      "message_type": "video",
+      "image": "",
+      "video": "dm_videos/vegeta-ultra-ego_AJCEkda.3840x2160.mp4",
+      "audio": "",
+      "file": "",
+      "sent_at": "2025-07-24T09:59:53.985Z",
+      "edited_at": null,
+      "is_edited": false,
+      "reply_to": null,
+      "read_by": [
+        [
+          "karan"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.conversation",
+    "pk": 1,
+    "fields": {
+      "created_at": "2025-07-06T18:04:07.695Z",
+      "updated_at": "2025-07-08T09:58:20.890Z",
+      "is_group": false,
+      "group_name": null,
+      "group_avatar": "",
+      "participants": [
+        [
+          "karan"
+        ],
+        [
+          "omkar_sahasrabuddhe"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.conversation",
+    "pk": 2,
+    "fields": {
+      "created_at": "2025-07-24T09:59:31.046Z",
+      "updated_at": "2025-07-24T09:59:53.994Z",
+      "is_group": false,
+      "group_name": null,
+      "group_avatar": "",
+      "participants": [
+        [
+          "karan"
+        ],
+        [
+          "ansh_jayswal"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.follow",
+    "pk": 1,
+    "fields": {
+      "follower": [
+        "omkar_sahasrabuddhe"
+      ],
+      "following": [
+        "karan"
+      ],
+      "created_at": "2026-12-03T02:54:24.036Z"
+    }
+  },
+  {
+    "model": "tweet.userprofile",
+    "pk": 5,
+    "fields": {
+      "user": [
+        "KaranPatel"
+      ],
+      "bio": "",
+      "avatar": "",
+      "cover_photo": "",
+      "birth_date": null,
+      "location": "",
+      "website": "",
+      "twitter_handle": "",
+      "github_username": "",
+      "linkedin_profile": "",
+      "job_title": "",
+      "company": "",
+      "is_private": false,
+      "is_verified": false,
+      "theme_color": "#1DA1F2",
+      "show_birth_date": false,
+      "show_email": false,
+      "profile_views": 0,
+      "created_at": "2025-07-06T08:47:43.994Z",
+      "updated_at": "2025-11-20T08:16:46.459Z",
+      "followers": []
+    }
+  },
+  {
+    "model": "tweet.userprofile",
+    "pk": 6,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "bio": "",
+      "avatar": "avatars/583426.jpg",
+      "cover_photo": "covers/batman-sign-black-background-dc-superheroes-amoled-5k-8k-10k-10000x6250-4409.jpg",
+      "birth_date": null,
+      "location": "",
+      "website": "",
+      "twitter_handle": "",
+      "github_username": "",
+      "linkedin_profile": "",
+      "job_title": "",
+      "company": "",
+      "is_private": false,
+      "is_verified": false,
+      "theme_color": "#1da1f2",
+      "show_birth_date": false,
+      "show_email": false,
+      "profile_views": 9,
+      "created_at": "2025-07-06T10:47:28.903Z",
+      "updated_at": "2026-08-26T13:00:02.540Z",
+      "followers": [
+        [
+          "omkar_sahasrabuddhe"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.userprofile",
+    "pk": 7,
+    "fields": {
+      "user": [
+        "omkar_sahasrabuddhe"
+      ],
+      "bio": "",
+      "avatar": "",
+      "cover_photo": "",
+      "birth_date": null,
+      "location": "",
+      "website": "",
+      "twitter_handle": "",
+      "github_username": "",
+      "linkedin_profile": "",
+      "job_title": "",
+      "company": "",
+      "is_private": false,
+      "is_verified": false,
+      "theme_color": "#1DA1F2",
+      "show_birth_date": false,
+      "show_email": false,
+      "profile_views": 3,
+      "created_at": "2025-07-06T18:04:51.284Z",
+      "updated_at": "2026-09-21T10:19:57.758Z",
+      "followers": []
+    }
+  },
+  {
+    "model": "tweet.userprofile",
+    "pk": 8,
+    "fields": {
+      "user": [
+        "ansh_jayswal"
+      ],
+      "bio": "",
+      "avatar": "avatars/583113.jpg",
+      "cover_photo": "covers/575184.jpg",
+      "birth_date": null,
+      "location": "",
+      "website": "",
+      "twitter_handle": "",
+      "github_username": "",
+      "linkedin_profile": "",
+      "job_title": "",
+      "company": "",
+      "is_private": false,
+      "is_verified": false,
+      "theme_color": "#1da1f2",
+      "show_birth_date": false,
+      "show_email": false,
+      "profile_views": 2,
+      "created_at": "2025-07-24T09:55:02.339Z",
+      "updated_at": "2025-07-24T09:56:20.154Z",
+      "followers": []
+    }
+  },
+  {
+    "model": "tweet.comment",
+    "pk": 1,
+    "fields": {
+      "tweet": 5,
+      "user": [
+        "karan"
+      ],
+      "text": "This is real pain",
+      "created_at": "2025-07-06T05:20:44.584Z",
+      "updated_at": "2025-07-06T05:20:44.584Z",
+      "parent_comment": null,
+      "likes": []
+    }
+  },
+  {
+    "model": "tweet.comment",
+    "pk": 2,
+    "fields": {
+      "tweet": 7,
+      "user": [
+        "karan"
+      ],
+      "text": "Thanks Buddy",
+      "created_at": "2025-07-06T05:27:46.390Z",
+      "updated_at": "2025-07-06T05:27:46.391Z",
+      "parent_comment": null,
+      "likes": []
+    }
+  },
+  {
+    "model": "tweet.comment",
+    "pk": 3,
+    "fields": {
+      "tweet": 9,
+      "user": [
+        "ansh_jayswal"
+      ],
+      "text": "hi buddy",
+      "created_at": "2025-07-24T09:59:05.352Z",
+      "updated_at": "2025-07-24T09:59:05.352Z",
+      "parent_comment": null,
+      "likes": []
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 2,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "text": "This is second Tweet",
+      "image": "photos/7z8NwVb-ironman-wallpaper_UGtxvCF.jpg",
+      "created_at": "2025-07-06T01:28:54.175Z",
+      "updated_at": "2025-07-06T06:23:42.455Z",
+      "privacy": "public",
+      "parent_tweet": null,
+      "likes": [
+        [
+          "omkar_sahasrabuddhe"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 4,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "text": "Hi tweet test",
+      "image": "photos/583113.jpg",
+      "created_at": "2025-07-06T02:32:31.261Z",
+      "updated_at": "2025-07-06T02:32:40.199Z",
+      "privacy": "public",
+      "parent_tweet": null,
+      "likes": [
+        [
+          "omkar_sahasrabuddhe"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 5,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "text": "Tired Just completed an intense working day",
+      "image": "photos/wp5599796-computer-photos-hd-wallpapers_NV0MjfL.jpg",
+      "created_at": "2025-07-06T05:15:34.051Z",
+      "updated_at": "2025-07-06T06:23:55.538Z",
+      "privacy": "private",
+      "parent_tweet": null,
+      "likes": [
+        [
+          "karan"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 6,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "text": "same here bro",
+      "image": "photos/wp4795301-virus-computer-wallpapers.png",
+      "created_at": "2025-07-06T05:20:29.932Z",
+      "updated_at": "2025-07-06T05:20:29.932Z",
+      "privacy": "private",
+      "parent_tweet": 5,
+      "likes": [
+        [
+          "karan"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 7,
+    "fields": {
+      "user": [
+        "omkar_sahasrabuddhe"
+      ],
+      "text": "Hey Karan Amazing app !!!!!!",
+      "image": "photos/wp2261969-ultra-instinct-goku-wallpapers.jpg",
+      "created_at": "2025-07-06T05:26:53.260Z",
+      "updated_at": "2025-07-06T05:26:53.260Z",
+      "privacy": "public",
+      "parent_tweet": null,
+      "likes": [
+        [
+          "karan"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 8,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "text": "Django CWK \r\n\r\n#cse #django #coding",
+      "image": "photos/batman-sign-black-background-dc-superheroes-amoled-5k-8k-10k-10000x6250-4409.jpg",
+      "created_at": "2025-07-06T07:37:48.161Z",
+      "updated_at": "2025-07-06T16:03:33.117Z",
+      "privacy": "public",
+      "parent_tweet": null,
+      "likes": []
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 9,
+    "fields": {
+      "user": [
+        "karan"
+      ],
+      "text": "HI trends testing\r\n\r\n#india #twick",
+      "image": "",
+      "created_at": "2025-07-06T17:40:02.234Z",
+      "updated_at": "2025-07-06T17:40:02.234Z",
+      "privacy": "public",
+      "parent_tweet": null,
+      "likes": []
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 10,
+    "fields": {
+      "user": [
+        "omkar_sahasrabuddhe"
+      ],
+      "text": "Today is 8th July 2025, \r\nI am feeling good today, now just waiting for the day I will complete DSA and start Full Stack Development. Whoever is interested my journey pls support me. ;)",
+      "image": "photos/Dream_Big_Photo.png",
+      "created_at": "2025-07-08T09:55:54.922Z",
+      "updated_at": "2025-07-08T09:55:54.922Z",
+      "privacy": "public",
+      "parent_tweet": null,
+      "likes": [
+        [
+          "karan"
+        ],
+        [
+          "omkar_sahasrabuddhe"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 11,
+    "fields": {
+      "user": [
+        "omkar_sahasrabuddhe"
+      ],
+      "text": "Like this from the account section.",
+      "image": "",
+      "created_at": "2025-07-08T09:59:02.036Z",
+      "updated_at": "2025-07-08T09:59:02.036Z",
+      "privacy": "public",
+      "parent_tweet": null,
+      "likes": [
+        [
+          "karan"
+        ],
+        [
+          "omkar_sahasrabuddhe"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "tweet.tweet",
+    "pk": 12,
+    "fields": {
+      "user": [
+        "ansh_jayswal"
+      ],
+      "text": "Hey guys!, new User of Twick",
+      "image": "photos/12.jpg",
+      "created_at": "2025-07-24T09:58:17.346Z",
+      "updated_at": "2025-07-24T09:58:25.450Z",
+      "privacy": "public",
+      "parent_tweet": null,
+      "likes": [
+        [
+          "ansh_jayswal"
+        ]
+      ]
+    }
+  }
+]
