@@ -4,3 +4,5 @@ pillow==10.2.0
 sqlparse==0.5.1
 gunicorn==21.2.0
 psycopg[binary]~=3.2
+django-storages[s3]~=1.14
+boto3~=1.35

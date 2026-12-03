@@ -41,11 +41,12 @@ RUN apt-get update \
         libwebp7 \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy Python packages from builder stage
-COPY --from=builder /root/.local /root/.local
+# Copy Python packages from builder stage into /usr/local. Copying into
+# /root/.local would leave them unreadable by the non-root `django` user.
+COPY --from=builder /root/.local /usr/local
 
-# Make sure scripts in .local are usable
-ENV PATH=/root/.local/bin:$PATH
+# Make sure scripts in /usr/local/bin are usable
+ENV PATH=/usr/local/bin:$PATH
 
 # Set work directory
 WORKDIR /app
@@ -55,7 +56,8 @@ COPY . /app/
 
 # Create directories
 RUN mkdir -p /app/media/avatars /app/media/covers /app/media/photos \
-    && mkdir -p /app/staticfiles
+    && mkdir -p /app/staticfiles \
+    && chmod +x /app/start.prod.sh
 
 # Collect static files
 RUN python manage.py collectstatic --noinput
@@ -70,12 +72,10 @@ USER django
 # Expose port
 EXPOSE 8000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
-    CMD python manage.py check --deploy || exit 1
+# Health check: verify Django can load settings and the app registry. `--deploy`
+# would fail on intentionally opt-in TLS settings that Nginx owns.
+HEALTHCHECK --interval=30s --timeout=30s --start-period=10s --retries=3 \
+    CMD python manage.py check || exit 1
 
-# Use gunicorn for production
-RUN pip install --user gunicorn
-
-# Production command
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "3", "twick.wsgi:application"]
+# Migrations run at container start (see start.prod.sh), never at build time.
+CMD ["./start.prod.sh"]

@@ -1,23 +1,74 @@
-version: '3.8'
+x-logging: &logrotate
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   db:
     image: postgres:16-alpine
     container_name: twick_postgres
+    restart: unless-stopped
+    # Postgres is the last container the kernel should kill under memory
+    # pressure: it is the only stateful service, so a negative OOM score is
+    # deliberate. The stateless web/rustfs containers can be restarted cheaply.
+    shm_size: 192mb
+    pids_limit: 512
+    mem_limit: 1536m
+    oom_score_adj: -900
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-twick}
       POSTGRES_USER: ${POSTGRES_USER:-twick_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-twick_password}
+      # Detect silent storage corruption instead of trusting every page read.
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+      PGTZ: UTC
+      TZ: UTC
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Tuned settings for the container's memory limit. Mounted read-only so
+      # the cluster config is reproducible from the repository.
+      - ./infra/postgres/postgresql.dev.conf:/etc/postgresql/postgresql.conf:ro
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
     ports:
       - "5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 12
+      start_period: 30s
+    logging: *logrotate
+
+  # RustFS is an S3-compatible object store. Django uploads every image/video
+  # here through the storage backend configured in twick/settings.py.
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: twick_rustfs
     restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-twick}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-twick-secret}
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    ports:
+      # S3 API on 9000; web console on 9001. Override the host side if another
+      # stack already owns those ports.
+      - "${S3_API_PORT:-9000}:9000"
+      - "${S3_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - s3data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health/live >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    logging: *logrotate
 
   web:
     build: .
@@ -26,20 +77,37 @@ services:
       # Host port 8500 (8000 is in a Windows reserved port range on this machine)
       - "8500:8000"
     volumes:
-      # Mount media directory for persistent file uploads
+      # Static files for development. New uploads go to RustFS; the media mount
+      # keeps any pre-existing local files readable during the transition.
       - ./media:/app/media
-      # Mount static files (optional for development)
       - ./staticfiles:/app/staticfiles
     env_file:
       - .env
     environment:
-      - DJANGO_SETTINGS_MODULE=twick.settings
-      - DEBUG=1
-      - POSTGRES_HOST=db
+      DJANGO_SETTINGS_MODULE: twick.settings
+      DEBUG: "1"
+      POSTGRES_HOST: db
+      # Internal service name for uploads, public host URL for <img>/<video>.
+      S3_ENDPOINT_URL: http://rustfs:9000
+      S3_PUBLIC_DOMAIN: ${S3_PUBLIC_DOMAIN:-localhost:9000/twick-media}
+      S3_PUBLIC_PROTOCOL: "http:"
+      S3_BUCKET: ${S3_BUCKET:-twick-media}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-twick}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-twick-secret}
+      # Load the committed demo fixture on every container start.
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-1}
+      DEMO_ADMIN_ENABLED: ${DEMO_ADMIN_ENABLED:-1}
+      DEMO_ADMIN_USERNAME: ${DEMO_ADMIN_USERNAME:-demo}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-twickdemo}
+      DEMO_RESET_PASSWORDS: ${DEMO_RESET_PASSWORDS:-0}
     depends_on:
       db:
         condition: service_healthy
+      rustfs:
+        condition: service_healthy
     restart: unless-stopped
+    logging: *logrotate
 
 volumes:
   postgres_data:
+  s3data:

@@ -12,21 +12,53 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+import urllib.parse
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _env_bool(name, default=False):
+    """Read a boolean environment variable without treating "0"/"false" as true."""
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_list(name, default=""):
+    return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
+
+
+VERCEL = _env_bool("VERCEL", False)
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-vd23do(5n$2frj=%sf51@=r90)7m)jh)k-=pkchv-ll!ktlk3i"
+SECRET_KEY = os.environ.get(
+    "DJANGO_SECRET_KEY",
+    "django-insecure-vd23do(5n$2frj=%sf51@=r90)7m)jh)k-=pkchv-ll!ktlk3i",
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Docker Compose sets DEBUG=0 for the production image. The local default stays
+# permissive so `python manage.py runserver` keeps working out of the box, but a
+# Vercel deployment defaults to DEBUG=False.
+DEBUG = _env_bool("DEBUG", not VERCEL)
 
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'testserver']
+ALLOWED_HOSTS = _env_list(
+    "ALLOWED_HOSTS",
+    "127.0.0.1,localhost,testserver,web,.vercel.app",
+)
+
+CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS")
+if VERCEL:
+    CSRF_TRUSTED_ORIGINS.append("https://*.vercel.app")
+
+# Nginx terminates TLS and forwards X-Forwarded-Proto in the production stack.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
 # Application definition
@@ -38,6 +70,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "storages",  # S3-compatible storage (RustFS)
     "tweet",  # Custom app for handling tweets
 ]
 
@@ -50,6 +83,11 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# Vercel has no container entrypoint, so the first request per function instance
+# performs migrations and loads the demo fixture into the configured database.
+if VERCEL and os.environ.get("SEED_DEMO_DATA", "1") != "0":
+    MIDDLEWARE.append("twick.middleware.DemoSeedMiddleware")
 
 ROOT_URLCONF = "twick.urls"
 
@@ -74,16 +112,76 @@ WSGI_APPLICATION = "twick.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("POSTGRES_DB", "twick"),
-        "USER": os.environ.get("POSTGRES_USER", "twick_user"),
-        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "twick_password"),
-        "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
-        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+
+if DATABASE_URL:
+    # Vercel/Neon/Supabase style connection string. This is the preferred
+    # configuration for serverless deployments because Vercel itself is
+    # stateless and cannot run a Postgres container.
+    parsed = urllib.parse.urlparse(DATABASE_URL)
+    db_options = {
+        "connect_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT", "10")),
     }
-}
+    query = urllib.parse.parse_qs(parsed.query)
+    if query.get("sslmode"):
+        db_options["sslmode"] = query["sslmode"][0]
+
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": parsed.path.lstrip("/") or "postgres",
+            "USER": urllib.parse.unquote(parsed.username or ""),
+            "PASSWORD": urllib.parse.unquote(parsed.password or ""),
+            "HOST": parsed.hostname or "",
+            "PORT": parsed.port or "5432",
+            "CONN_MAX_AGE": 0 if VERCEL else int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+            "CONN_HEALTH_CHECKS": True,
+            "OPTIONS": db_options,
+        }
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("POSTGRES_DB", "twick"),
+            "USER": os.environ.get("POSTGRES_USER", "twick_user"),
+            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "twick_password"),
+            "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
+            "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+            # Reuse healthy connections instead of opening one per request. Docker
+            # containers restart and networks blip, so health checks are enabled to
+            # transparently drop dead connections before they are handed to a view.
+            "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+            "CONN_HEALTH_CHECKS": True,
+            "OPTIONS": {
+                "connect_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT", "10")),
+            },
+        }
+    }
+
+# Escape hatch for tests/CI on machines without Postgres, and for a completely
+# self-contained Vercel demo. Vercel has no local Postgres, so without an
+# external DATABASE_URL we fall back to SQLite in /tmp. That database is
+# ephemeral by design; the seed middleware recreates it on each cold start.
+use_sqlite = os.environ.get("DJANGO_DB_ENGINE") == "sqlite" or (
+    VERCEL and not DATABASE_URL and not os.environ.get("POSTGRES_HOST")
+)
+
+if use_sqlite:
+    sqlite_name = os.environ.get(
+        "SQLITE_PATH",
+        "/tmp/twick/db.sqlite3" if VERCEL else str(BASE_DIR / "db.sqlite3"),
+    )
+    if VERCEL:
+        Path(sqlite_name).parent.mkdir(parents=True, exist_ok=True)
+
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": sqlite_name,
+            "OPTIONS": {"timeout": 20},
+        }
+    }
 
 
 # Password validation
@@ -120,25 +218,99 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-# Static files (CSS, JavaScript, Images)
 STATIC_URL = "/static/"
-STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+STATICFILES_DIRS = [os.path.join(BASE_DIR, "static")]
+STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 
-# Media files
+# Media files. When RustFS/S3 is configured the storage backend below sends
+# every uploaded image/video to the bucket and `.url` returns the public URL.
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
+
+# Vercel's function filesystem is read-only outside /tmp. If no S3-compatible
+# storage is configured, demo media is copied to /tmp on each cold start.
+if VERCEL and not os.environ.get("S3_ENDPOINT_URL"):
+    MEDIA_ROOT = "/tmp/twick/media"
+    Path(MEDIA_ROOT).mkdir(parents=True, exist_ok=True)
+
+# ---------------------------------------------------------------------------
+# Object storage (RustFS / any S3-compatible server)
+# ---------------------------------------------------------------------------
+# S3_ENDPOINT_URL is the address Django uses *inside* the Docker network
+# (http://rustfs:9000). S3_PUBLIC_DOMAIN is the address a browser uses
+# (localhost:9000/twick-media), which is why both exist: containers talk to
+# the service name, while rendered <img>/<video> tags must use a host URL.
+S3_ENDPOINT_URL = os.environ.get("S3_ENDPOINT_URL", "").strip()
+USE_S3_STORAGE = bool(S3_ENDPOINT_URL)
+
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}
+
+if USE_S3_STORAGE:
+    STORAGES["default"] = {
+        "BACKEND": "twick.storage.RustFSMediaStorage",
+    }
+
+    AWS_ACCESS_KEY_ID = os.environ.get("S3_ACCESS_KEY", "twick")
+    AWS_SECRET_ACCESS_KEY = os.environ.get("S3_SECRET_KEY", "twick-secret")
+    AWS_STORAGE_BUCKET_NAME = os.environ.get("S3_BUCKET", "twick-media")
+    AWS_S3_ENDPOINT_URL = S3_ENDPOINT_URL
+    AWS_S3_REGION_NAME = os.environ.get("S3_REGION", "us-east-1")
+    AWS_S3_SIGNATURE_VERSION = "s3v4"
+    # RustFS exposes buckets path-style (http://host:9000/bucket/key), not as
+    # virtual hosts (bucket.host), so path addressing is required.
+    AWS_S3_ADDRESSING_STYLE = "path"
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = None
+    # Media is intentionally public-read so plain <img>/<video> tags work
+    # without per-object signed URLs. Set S3_QUERYSTRING_AUTH=1 to opt into
+    # private objects instead.
+    AWS_QUERYSTRING_AUTH = _env_bool("S3_QUERYSTRING_AUTH", False)
+    AWS_S3_OBJECT_PARAMETERS = {
+        "CacheControl": "public, max-age=31536000, immutable",
+    }
+
+    S3_PUBLIC_DOMAIN = os.environ.get("S3_PUBLIC_DOMAIN", "").strip()
+    if S3_PUBLIC_DOMAIN:
+        # django-storages expects the host (and optional path) without a scheme.
+        AWS_S3_CUSTOM_DOMAIN = S3_PUBLIC_DOMAIN
+        AWS_S3_URL_PROTOCOL = os.environ.get("S3_PUBLIC_PROTOCOL", "http:")
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Login URLs
-LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = '/'
-LOGOUT_REDIRECT_URL = '/'
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/"
+
+# Email. Development prints reset messages to the console; production can
+# override with SMTP settings rather than silently attempting localhost:25.
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend"
+    if DEBUG
+    else "django.core.mail.backends.smtp.EmailBackend",
+)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@twick.local")
 
 # File upload settings
-# File upload limits
-FILE_UPLOAD_MAX_MEMORY_SIZE = 5242880  # 5MB
-DATA_UPLOAD_MAX_MEMORY_SIZE = 5242880  # 5MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB (file bodies are spooled to disk)
+DATA_UPLOAD_MAX_NUMBER_FILES = 20
 
+# Basic hardening. TLS-specific switches stay opt-in so local HTTP stacks and
+# the Nginx deployment can share this settings module.
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SESSION_COOKIE_HTTPONLY = True
+X_FRAME_OPTIONS = "DENY"
+SECURE_REFERRER_POLICY = "same-origin"
+SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", False)
+SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", False)
+CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", False)
