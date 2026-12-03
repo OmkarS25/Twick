@@ -372,7 +372,7 @@
                             followBtn.textContent = 'Following';
                             followBtn.className = 'btn btn-primary btn-sm';
                             followBtn.onclick = () => followUser(username);
-                        } else if (data.action === 'unfollowed') {
+                        } else if (data.action === 'unfollowed' || data.action === 'cancelled') {
                             followBtn.textContent = 'Follow';
                             followBtn.className = 'btn btn-outline-primary btn-sm';
                         } else if (data.action === 'requested') {

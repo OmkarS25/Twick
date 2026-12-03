@@ -1,36 +1,44 @@
 from django import template
+from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.urls import reverse
 import re
 
 register = template.Library()
 
+HASHTAG_RE = re.compile(r'#(\w+)')
+MENTION_RE = re.compile(r'@(\w+)')
+
+
+def _replace_hashtag(match):
+    hashtag = match.group(1)
+    url = reverse('hashtag_detail', kwargs={'hashtag_name': hashtag})
+    return f'<a href="{url}" class="text-primary text-decoration-none">#{hashtag}</a>'
+
+
+def _replace_mention(match):
+    username = match.group(1)
+    url = reverse('user_profile', kwargs={'username': username})
+    return f'<a href="{url}" class="text-info text-decoration-none">@{username}</a>'
+
+
 @register.filter
 def highlight_hashtags(text):
-    """Convert hashtags to clickable links"""
-    def replace_hashtag(match):
-        hashtag = match.group(1)
-        url = reverse('hashtag_detail', kwargs={'hashtag_name': hashtag})
-        return f'<a href="{url}" class="text-primary text-decoration-none">#{hashtag}</a>'
-    
-    return mark_safe(re.sub(r'#(\w+)', replace_hashtag, text))
+    """Convert hashtags to clickable links. The input is HTML-escaped first."""
+    return mark_safe(HASHTAG_RE.sub(_replace_hashtag, escape(text or '')))
 
 @register.filter
 def highlight_mentions(text):
-    """Convert mentions to clickable links"""
-    def replace_mention(match):
-        username = match.group(1)
-        url = reverse('user_profile', kwargs={'username': username})
-        return f'<a href="{url}" class="text-info text-decoration-none">@{username}</a>'
-    
-    return mark_safe(re.sub(r'@(\w+)', replace_mention, text))
+    """Convert mentions to clickable links. The input is HTML-escaped first."""
+    return mark_safe(MENTION_RE.sub(_replace_mention, escape(text or '')))
 
 @register.filter
 def format_tweet_text(text):
-    """Apply both hashtag and mention highlighting"""
-    text = highlight_hashtags(text)
-    text = highlight_mentions(text)
-    return text
+    """Escape user text, then apply hashtag and mention highlighting."""
+    text = escape(text or '')
+    text = HASHTAG_RE.sub(_replace_hashtag, text)
+    text = MENTION_RE.sub(_replace_mention, text)
+    return mark_safe(text)
 
 @register.filter
 def unread_notifications_count(user):
@@ -40,6 +48,22 @@ def unread_notifications_count(user):
     
     from ..models import Notification
     return Notification.objects.filter(recipient=user, is_read=False).count()
+
+@register.filter
+def conversation_unread_count(conversation, user):
+    """Count messages in a conversation that *user* has not read yet."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return 0
+
+    from ..models import DirectMessage
+    return DirectMessage.objects.filter(
+        conversation=conversation
+    ).exclude(
+        sender=user
+    ).exclude(
+        read_by=user
+    ).count()
+
 
 @register.filter
 def unread_messages_count(user):
@@ -137,21 +161,11 @@ def message_badge(user):
         return ""
     
     try:
-        from ..models import Conversation, DirectMessage
-        unread_count = 0
-        
-        # Get all conversations for the user
-        conversations = Conversation.objects.filter(participants=user)
-        
-        for conversation in conversations:
-            # Count unread messages in this conversation
-            unread_messages = DirectMessage.objects.filter(
-                conversation=conversation
-            ).exclude(sender=user).exclude(read_by=user)
-            
-            if unread_messages.exists():
-                unread_count += 1
-        
+        from ..models import DirectMessage
+        unread_count = DirectMessage.objects.filter(
+            conversation__participants=user
+        ).exclude(sender=user).exclude(read_by=user).count()
+
         if unread_count > 0:
             return mark_safe(f'<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{unread_count}</span>')
     except Exception:

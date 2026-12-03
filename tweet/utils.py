@@ -33,8 +33,6 @@ def get_trending_hashtags(limit=10):
     """
     Get trending hashtags based on recent activity
     """
-    from django.utils import timezone
-    from datetime import timedelta
     from .models import TrendingHashtag
     
     # Update trending scores before returning
@@ -50,7 +48,7 @@ def update_trending_hashtags():
     from django.utils import timezone
     from datetime import timedelta
     from django.db.models import Count
-    from .models import Hashtag, TrendingHashtag, TweetHashtag
+    from .models import Hashtag, TrendingHashtag
     
     now = timezone.now()
     twenty_four_hours_ago = now - timedelta(hours=24)
@@ -163,7 +161,8 @@ def get_user_feed(user, limit=50):
     
     # Get tweets from followed users + user's own tweets
     feed_tweets = Tweet.objects.filter(
-        Q(user__in=following) | Q(user=user)
+        Q(user__in=following) | Q(user=user),
+        parent_tweet__isnull=True,
     ).exclude(
         Q(user__in=blocked_users) | Q(user__in=muted_users)
     ).filter(
@@ -189,16 +188,21 @@ def mark_all_notifications_read(user):
 
 def get_conversation_for_users(user1, user2):
     """
-    Get or create a conversation between two users
+    Get or create a one-on-one conversation between two users
     """
+    from django.db.models import Count
     from .models import Conversation
     
-    # Try to find existing conversation
+    # Try to find an existing direct conversation with exactly these two users.
     conversation = Conversation.objects.filter(
         participants=user1,
-        is_group=False
+        is_group=False,
     ).filter(
-        participants=user2
+        participants=user2,
+    ).annotate(
+        participant_count=Count('participants', distinct=True),
+    ).filter(
+        participant_count=2,
     ).first()
     
     if not conversation:

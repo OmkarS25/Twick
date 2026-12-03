@@ -1,6 +1,5 @@
 from django.db import models
 from django.contrib.auth.models import User
-from django.utils import timezone
 import re
 
 # Create your models here.
@@ -61,39 +60,63 @@ class Tweet(models.Model):
         return re.findall(mention_pattern, self.text, re.IGNORECASE)
     
     def save(self, *args, **kwargs):
-        """Override save to handle hashtags and mentions"""
-        is_new = self.pk is None
+        """Save the tweet and keep hashtag/mention relations in sync."""
         super().save(*args, **kwargs)
-        
-        if is_new:
-            # Process hashtags
-            hashtags = self.extract_hashtags()
-            for hashtag_name in hashtags:
-                hashtag, created = Hashtag.objects.get_or_create(
-                    name=hashtag_name.lower()
-                )
-                TweetHashtag.objects.get_or_create(
+        self._sync_hashtags()
+        self._sync_mentions()
+
+    def _sync_hashtags(self):
+        """Create/remove hashtag relations and keep counters accurate on edits."""
+        current = {}
+        for hashtag_name in self.extract_hashtags():
+            name = hashtag_name.lower()
+            if name in current:
+                continue
+            hashtag, _ = Hashtag.objects.get_or_create(name=name)
+            current[hashtag.pk] = hashtag
+
+        existing = {
+            relation.hashtag_id: relation
+            for relation in self.hashtag_relations.all()
+        }
+
+        # Removing the relation fires post_delete, which decrements the counter.
+        for hashtag_id, relation in existing.items():
+            if hashtag_id not in current:
+                relation.delete()
+
+        for hashtag_id, hashtag in current.items():
+            if hashtag_id not in existing:
+                _, relation_created = TweetHashtag.objects.get_or_create(
                     tweet=self,
-                    hashtag=hashtag
+                    hashtag=hashtag,
                 )
-                hashtag.increment_count()
-            
-            # Process mentions
-            mentions = self.extract_mentions()
-            for username in mentions:
-                try:
-                    mentioned_user = User.objects.get(username=username)
-                    Mention.objects.get_or_create(
-                        tweet=self,
-                        mentioned_user=mentioned_user
-                    )
-                    # Create notification for mention
-                    # Import here to avoid circular imports
-                    if mentioned_user != self.user:  # Don't notify self
-                        # We'll handle this in signals instead
-                        pass
-                except User.DoesNotExist:
-                    pass
+                if relation_created:
+                    hashtag.increment_count()
+
+    def _sync_mentions(self):
+        """Create/remove mention rows for @handles in the tweet text."""
+        mentioned_users = {}
+        for username in self.extract_mentions():
+            user = User.objects.filter(username__iexact=username).first()
+            if user:
+                mentioned_users[user.pk] = user
+
+        existing = {
+            mention.mentioned_user_id: mention
+            for mention in self.mentions.all()
+        }
+
+        for user_id, mention in existing.items():
+            if user_id not in mentioned_users:
+                mention.delete()
+
+        for user_id, mentioned_user in mentioned_users.items():
+            if user_id not in existing:
+                Mention.objects.get_or_create(
+                    tweet=self,
+                    mentioned_user=mentioned_user,
+                )
     
     def get_hashtags(self):
         """Get all hashtags for this tweet"""
@@ -184,9 +207,11 @@ class UserProfile(models.Model):
         return int((completed_fields / len(fields_to_check)) * 100)
     
     def increment_profile_views(self):
-        """Increment profile view count"""
-        self.profile_views = models.F('profile_views') + 1
-        self.save(update_fields=['profile_views'])
+        """Increment profile view count without leaving a stale F() on the instance."""
+        UserProfile.objects.filter(pk=self.pk).update(
+            profile_views=models.F('profile_views') + 1
+        )
+        self.refresh_from_db(fields=['profile_views'])
     
     @property
     def age(self):
@@ -269,15 +294,18 @@ class Hashtag(models.Model):
         return f"#{self.name}"
     
     def increment_count(self):
-        """Increment tweet count for this hashtag"""
-        self.tweet_count = models.F('tweet_count') + 1
-        self.save(update_fields=['tweet_count'])
-    
+        """Increment tweet count for this hashtag atomically."""
+        Hashtag.objects.filter(pk=self.pk).update(
+            tweet_count=models.F('tweet_count') + 1
+        )
+        self.refresh_from_db(fields=['tweet_count'])
+
     def decrement_count(self):
-        """Decrement tweet count for this hashtag"""
-        if self.tweet_count > 0:
-            self.tweet_count = models.F('tweet_count') - 1
-            self.save(update_fields=['tweet_count'])
+        """Decrement tweet count for this hashtag, never below zero."""
+        Hashtag.objects.filter(pk=self.pk, tweet_count__gt=0).update(
+            tweet_count=models.F('tweet_count') - 1
+        )
+        self.refresh_from_db(fields=['tweet_count'])
 
 
 class TweetHashtag(models.Model):
@@ -334,11 +362,10 @@ class Conversation(models.Model):
         return self.messages.first()
     
     def get_unread_count(self, user):
-        """Get unread message count for a specific user"""
-        return self.messages.filter(
-            read_by__lt=models.F('id'),
-            sender__ne=user
-        ).count()
+        """Get unread message count for a specific user."""
+        if not user or not getattr(user, "is_authenticated", False):
+            return 0
+        return self.messages.exclude(sender=user).exclude(read_by=user).count()
 
 
 class DirectMessage(models.Model):

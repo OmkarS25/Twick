@@ -1,6 +1,7 @@
 {% extends 'layout.html' %}
 {% load static %}
 {% load custom_filters %}
+{% load custom_filters %}
 
 {% block title %}{{ conversation.group_name|default:"Chat" }} - Messages{% endblock %}
 
@@ -415,7 +416,7 @@
                                             {% endwith %}
                                         </div>
                                         <!-- Unread message badge -->
-                                        {% with unread_count=conv.get_unread_count %}
+                                        {% with unread_count=conv|conversation_unread_count:request.user %}
                                             {% if unread_count > 0 %}
                                                 <span class="badge bg-danger rounded-pill">{{ unread_count }}</span>
                                             {% endif %}
@@ -552,7 +553,7 @@
                 
                 <!-- Messages Area -->
                 <div class="chat-messages" id="messagesContainer">
-                    {% for message in messages %}
+                    {% for message in chat_messages %}
                         <div class="message-bubble {% if message.sender == request.user %}own{% else %}other{% endif %}" data-message-id="{{ message.id }}">
                             <!-- Reply indicator -->
                             {% if message.reply_to %}

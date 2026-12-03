@@ -5,8 +5,28 @@ from django.contrib import messages
 from django.http import JsonResponse, HttpResponse
 from django.contrib.auth.models import User
 from django.db.models import Q
+from django.views.decorators.http import require_POST
 from .models import Tweet, UserProfile, Comment
 from .forms import TweetForm, CustomUserCreationForm, UserProfileForm, ReplyForm, CommentForm
+
+
+def _can_view_tweet(user, tweet):
+    """Return True when *user* is allowed to read *tweet*.
+
+    Private tweets are visible to their author and to accepted followers. The
+    canonical source of that relationship is the Follow table; the legacy
+    UserProfile.followers M2M is kept in sync by signals but is no longer
+    consulted here.
+    """
+    if tweet.privacy == 'public':
+        return True
+    if not user or not user.is_authenticated:
+        return False
+    if tweet.user_id == user.id:
+        return True
+
+    from .models import Follow
+    return Follow.objects.filter(follower=user, following_id=tweet.user_id).exists()
 
 def home(request):
     """Home page showing recent tweets"""
@@ -85,17 +105,21 @@ def tweet_delete(request, tweet_id):
     return render(request, "tweet_confirm_delete.html", {"tweet": tweet})
 
 @login_required
+@require_POST
 def like_tweet(request, tweet_id):
-    """Like/unlike a tweet via AJAX"""
+    """Like/unlike a tweet via AJAX."""
     tweet = get_object_or_404(Tweet, id=tweet_id)
-    
+
+    if not _can_view_tweet(request.user, tweet):
+        return JsonResponse({'error': 'Tweet not found.'}, status=404)
+
     if request.user in tweet.likes.all():
         tweet.likes.remove(request.user)
         liked = False
     else:
         tweet.likes.add(request.user)
         liked = True
-    
+
     return JsonResponse({
         'liked': liked,
         'likes_count': tweet.get_likes_count()
@@ -125,8 +149,15 @@ def user_profile(request, username):
         profile.increment_profile_views()
     
     # Get user's tweets with privacy filtering
+    from .models import Follow
+    is_following = False
+    if request.user.is_authenticated and request.user != profile_user:
+        is_following = Follow.objects.filter(
+            follower=request.user, following=profile_user
+        ).exists()
+
     if request.user.is_authenticated:
-        if request.user == profile_user or not profile.is_private or request.user in profile.followers.all():
+        if request.user == profile_user or not profile.is_private or is_following:
             tweets = Tweet.objects.filter(user=profile_user, parent_tweet__isnull=True).order_by('-created_at')
         else:
             tweets = Tweet.objects.filter(user=profile_user, privacy='public', parent_tweet__isnull=True).order_by('-created_at')
@@ -136,11 +167,6 @@ def user_profile(request, username):
     # Get stats
     total_likes = sum(tweet.get_likes_count() for tweet in Tweet.objects.filter(user=profile_user))
     total_replies = Tweet.objects.filter(user=profile_user, parent_tweet__isnull=False).count()
-    
-    # Check if current user is following this profile
-    is_following = False
-    if request.user.is_authenticated and request.user != profile_user:
-        is_following = request.user in profile.followers.all()
     
     # Get recent followers (for display)
     recent_followers = profile.followers.all()[:6]
@@ -167,7 +193,7 @@ def user_profile(request, username):
         'can_view_private_content': (
             request.user == profile_user or 
             not profile.is_private or 
-            (request.user.is_authenticated and request.user in profile.followers.all())
+            is_following
         )
     }
     
@@ -193,48 +219,106 @@ def edit_profile(request):
 
 @login_required
 def follow_user(request, username):
-    """Follow/unfollow a user with AJAX support"""
-    if request.method == 'POST':
-        user_to_follow = get_object_or_404(User, username=username)
-        profile_to_follow, _ = UserProfile.objects.get_or_create(user=user_to_follow)
-        
-        if request.user == user_to_follow:
-            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-                return JsonResponse({'error': 'You cannot follow yourself'}, status=400)
-            messages.error(request, 'You cannot follow yourself.')
-            return redirect('user_profile', username=username)
-        
-        is_following = request.user in profile_to_follow.followers.all()
-        
-        if is_following:
-            profile_to_follow.followers.remove(request.user)
-            action = 'unfollowed'
-            button_text = 'Follow'
-            button_class = 'btn-outline-primary'
-        else:
-            profile_to_follow.followers.add(request.user)
-            action = 'followed'
-            button_text = 'Following'
-            button_class = 'btn-primary'
-        
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return JsonResponse({
-                'action': action,
-                'button_text': button_text,
-                'button_class': button_class,
-                'followers_count': profile_to_follow.get_followers_count()
-            })
-        
-        messages.success(request, f'You {action} @{username}')
+    """Follow/unfollow a user with AJAX support.
+
+    Kept for older templates that post to /profile/<username>/follow/. The
+    enhanced endpoint below uses the same canonical Follow/FollowRequest rows
+    so both routes now produce identical state.
+    """
+    if request.method != 'POST':
         return redirect('user_profile', username=username)
-    
+
+    user_to_follow = get_object_or_404(User, username=username)
+
+    if request.user == user_to_follow:
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'error': 'You cannot follow yourself'}, status=400)
+        messages.error(request, 'You cannot follow yourself.')
+        return redirect('user_profile', username=username)
+
+    from .models import Block, Follow, FollowRequest
+    from .utils import create_notification
+
+    if Block.objects.filter(
+        Q(blocker=user_to_follow, blocked=request.user) |
+        Q(blocker=request.user, blocked=user_to_follow)
+    ).exists():
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'error': 'You cannot follow this user'}, status=400)
+        messages.error(request, 'You cannot follow this user.')
+        return redirect('user_profile', username=username)
+
+    profile_to_follow, _ = UserProfile.objects.get_or_create(user=user_to_follow)
+    existing_follow = Follow.objects.filter(
+        follower=request.user, following=user_to_follow
+    ).first()
+    pending_request = FollowRequest.objects.filter(
+        from_user=request.user, to_user=user_to_follow, status='pending'
+    ).first()
+
+    if existing_follow:
+        existing_follow.delete()
+        action = 'unfollowed'
+        button_text = 'Follow'
+        button_class = 'btn-outline-primary'
+    elif pending_request:
+        # A second click cancels a pending request instead of doing nothing.
+        pending_request.delete()
+        action = 'cancelled'
+        button_text = 'Follow'
+        button_class = 'btn-outline-primary'
+    elif profile_to_follow.is_private:
+        FollowRequest.objects.update_or_create(
+            from_user=request.user,
+            to_user=user_to_follow,
+            defaults={'status': 'pending'},
+        )
+        create_notification(
+            recipient=user_to_follow,
+            sender=request.user,
+            notification_type='follow_request',
+            message=f"{request.user.username} requested to follow you",
+        )
+        action = 'requested'
+        button_text = 'Requested'
+        button_class = 'btn-outline-secondary'
+    else:
+        Follow.objects.get_or_create(
+            follower=request.user, following=user_to_follow
+        )
+        create_notification(
+            recipient=user_to_follow,
+            sender=request.user,
+            notification_type='follow',
+            message=f"{request.user.username} started following you",
+        )
+        action = 'followed'
+        button_text = 'Following'
+        button_class = 'btn-primary'
+
+    followers_count = Follow.objects.filter(following=user_to_follow).count()
+
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({
+            'action': action,
+            'following': action == 'followed',
+            'button_text': button_text,
+            'button_class': button_class,
+            'followers_count': followers_count,
+        })
+
+    messages.success(request, f'You {action} @{username}')
     return redirect('user_profile', username=username)
 
 @login_required
 def tweet_reply(request, tweet_id):
     """Reply to a tweet"""
     parent_tweet = get_object_or_404(Tweet, id=tweet_id)
-    
+
+    if not _can_view_tweet(request.user, parent_tweet):
+        messages.error(request, 'This tweet is private.')
+        return redirect('tweet_list')
+
     if request.method == "POST":
         form = ReplyForm(request.POST, request.FILES)
         if form.is_valid():
@@ -256,19 +340,12 @@ def tweet_reply(request, tweet_id):
 def tweet_detail(request, tweet_id):
     """Show tweet detail with replies and comments"""
     tweet = get_object_or_404(Tweet, id=tweet_id)
-    
-    # Check if user can view this tweet
-    if tweet.privacy == 'private' and not request.user.is_authenticated:
+
+    # Private tweets are only visible to their author and accepted followers.
+    if not _can_view_tweet(request.user, tweet):
         messages.error(request, 'This tweet is private.')
         return redirect('tweet_list')
-    
-    if tweet.privacy == 'private' and request.user != tweet.user:
-        # Check if user follows the tweet author
-        profile = getattr(tweet.user, 'userprofile', None)
-        if not profile or request.user not in profile.followers.all():
-            messages.error(request, 'This tweet is private.')
-            return redirect('tweet_list')
-    
+
     # Get all tweets in this thread
     thread_tweets = tweet.get_thread_tweets()
     
@@ -291,6 +368,10 @@ def tweet_detail(request, tweet_id):
 def add_comment(request, tweet_id):
     """Add a comment to a tweet"""
     tweet = get_object_or_404(Tweet, id=tweet_id)
+
+    if not _can_view_tweet(request.user, tweet):
+        messages.error(request, 'This tweet is private.')
+        return redirect('tweet_list')
     
     if request.method == "POST":
         form = CommentForm(request.POST)
@@ -310,6 +391,10 @@ def add_comment(request, tweet_id):
 def reply_to_comment(request, comment_id):
     """Reply to a comment"""
     parent_comment = get_object_or_404(Comment, id=comment_id)
+
+    if not _can_view_tweet(request.user, parent_comment.tweet):
+        messages.error(request, 'This tweet is private.')
+        return redirect('tweet_list')
     
     if request.method == "POST":
         form = CommentForm(request.POST)
@@ -327,9 +412,13 @@ def reply_to_comment(request, comment_id):
     return redirect("tweet_detail", tweet_id=parent_comment.tweet.id)
 
 @login_required
+@require_POST
 def like_comment(request, comment_id):
     """Like/unlike a comment via AJAX"""
     comment = get_object_or_404(Comment, id=comment_id)
+
+    if not _can_view_tweet(request.user, comment.tweet):
+        return JsonResponse({'error': 'Comment not found.'}, status=404)
     
     if request.user in comment.likes.all():
         comment.likes.remove(request.user)
@@ -362,75 +451,89 @@ def delete_comment(request, comment_id):
 
 @login_required
 def follow_user_new(request, username):
-    """Enhanced follow system with follow requests for private accounts"""
-    if request.method == 'POST':
-        user_to_follow = get_object_or_404(User, username=username)
-        
-        if request.user == user_to_follow:
-            return JsonResponse({'error': 'You cannot follow yourself'}, status=400)
-        
-        from .models import Follow, FollowRequest, Block
-        from .utils import create_notification
-        
-        # Check if user is blocked
-        if Block.objects.filter(blocker=user_to_follow, blocked=request.user).exists():
-            return JsonResponse({'error': 'You cannot follow this user'}, status=400)
-        
-        profile_to_follow = get_object_or_404(UserProfile, user=user_to_follow)
-        
-        # Check if already following
-        existing_follow = Follow.objects.filter(follower=request.user, following=user_to_follow).first()
-        
-        if existing_follow:
-            # Unfollow
-            existing_follow.delete()
-            return JsonResponse({
-                'action': 'unfollowed',
-                'button_text': 'Follow',
-                'followers_count': Follow.objects.filter(following=user_to_follow).count()
-            })
-        else:
-            if profile_to_follow.is_private:
-                # Create follow request
-                follow_request, created = FollowRequest.objects.get_or_create(
-                    from_user=request.user,
-                    to_user=user_to_follow,
-                    defaults={'status': 'pending'}
-                )
-                
-                if created:
-                    # Send notification
-                    create_notification(
-                        recipient=user_to_follow,
-                        sender=request.user,
-                        notification_type='follow_request',
-                        message=f"{request.user.username} requested to follow you"
-                    )
-                
-                return JsonResponse({
-                    'action': 'requested',
-                    'button_text': 'Requested',
-                    'followers_count': Follow.objects.filter(following=user_to_follow).count()
-                })
-            else:
-                # Follow directly
-                Follow.objects.create(follower=request.user, following=user_to_follow)
-                
-                # Send notification
-                create_notification(
-                    recipient=user_to_follow,
-                    sender=request.user,
-                    notification_type='follow',
-                    message=f"{request.user.username} started following you"
-                )
-                
-                return JsonResponse({
-                    'action': 'followed',
-                    'button_text': 'Following',
-                    'followers_count': Follow.objects.filter(following=user_to_follow).count()
-                })
-    
-    return JsonResponse({'error': 'Invalid request'}, status=400)
+    """Enhanced follow system with follow requests for private accounts."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Invalid request'}, status=400)
+
+    user_to_follow = get_object_or_404(User, username=username)
+
+    if request.user == user_to_follow:
+        return JsonResponse({'error': 'You cannot follow yourself'}, status=400)
+
+    from .models import Block, Follow, FollowRequest
+    from .utils import create_notification
+
+    # A block in either direction makes following impossible.
+    if Block.objects.filter(
+        Q(blocker=user_to_follow, blocked=request.user) |
+        Q(blocker=request.user, blocked=user_to_follow)
+    ).exists():
+        return JsonResponse({'error': 'You cannot follow this user'}, status=400)
+
+    profile_to_follow, _ = UserProfile.objects.get_or_create(user=user_to_follow)
+    existing_follow = Follow.objects.filter(
+        follower=request.user, following=user_to_follow
+    ).first()
+    pending_request = FollowRequest.objects.filter(
+        from_user=request.user, to_user=user_to_follow, status='pending'
+    ).first()
+
+    if existing_follow:
+        existing_follow.delete()
+        return JsonResponse({
+            'action': 'unfollowed',
+            'following': False,
+            'button_text': 'Follow',
+            'button_class': 'btn-outline-primary',
+            'followers_count': Follow.objects.filter(following=user_to_follow).count(),
+        })
+
+    if pending_request:
+        pending_request.delete()
+        return JsonResponse({
+            'action': 'cancelled',
+            'following': False,
+            'button_text': 'Follow',
+            'button_class': 'btn-outline-primary',
+            'followers_count': Follow.objects.filter(following=user_to_follow).count(),
+        })
+
+    if profile_to_follow.is_private:
+        FollowRequest.objects.update_or_create(
+            from_user=request.user,
+            to_user=user_to_follow,
+            defaults={'status': 'pending'},
+        )
+        create_notification(
+            recipient=user_to_follow,
+            sender=request.user,
+            notification_type='follow_request',
+            message=f"{request.user.username} requested to follow you",
+        )
+        return JsonResponse({
+            'action': 'requested',
+            'following': False,
+            'button_text': 'Requested',
+            'button_class': 'btn-outline-secondary',
+            'followers_count': Follow.objects.filter(following=user_to_follow).count(),
+        })
+
+    Follow.objects.get_or_create(
+        follower=request.user, following=user_to_follow
+    )
+    create_notification(
+        recipient=user_to_follow,
+        sender=request.user,
+        notification_type='follow',
+        message=f"{request.user.username} started following you",
+    )
+    return JsonResponse({
+        'action': 'followed',
+        'following': True,
+        'button_text': 'Following',
+        'button_class': 'btn-primary',
+        'followers_count': Follow.objects.filter(following=user_to_follow).count(),
+    })
 
 
 @login_required
@@ -489,7 +592,7 @@ def followers_list(request, username):
     followers = Follow.objects.filter(following=user).select_related('follower')
     
     return render(request, 'followers_list.html', {
-        'user': user,
+        'profile_user': user,
         'followers': followers
     })
 
@@ -503,7 +606,7 @@ def following_list(request, username):
     following = Follow.objects.filter(follower=user).select_related('following')
     
     return render(request, 'following_list.html', {
-        'user': user,
+        'profile_user': user,
         'following': following
     })
 
@@ -515,8 +618,6 @@ def following_list(request, username):
 @login_required
 def conversations_list(request):
     """List all conversations for the user"""
-    from .models import Conversation
-    
     conversations = request.user.conversations.all().prefetch_related('participants')
     
     return render(request, 'conversations_list.html', {
@@ -527,7 +628,7 @@ def conversations_list(request):
 @login_required
 def conversation_detail(request, conversation_id):
     """View conversation and send messages"""
-    from .models import Conversation, DirectMessage
+    from .models import Conversation
     from .forms import DirectMessageForm
     
     conversation = get_object_or_404(
@@ -541,50 +642,55 @@ def conversation_detail(request, conversation_id):
     for message in unread_messages:
         message.mark_as_read(request.user)
     
-    messages_list = conversation.messages.all().select_related('sender').prefetch_related('read_by')
+    messages_list = conversation.messages.all().select_related('sender').prefetch_related('read_by').order_by('sent_at')
     
     if request.method == 'POST':
         form = DirectMessageForm(request.POST, request.FILES)
         if form.is_valid():
             message = form.save(commit=False)
-            message.conversation = conversation
-            message.sender = request.user
-            
-            # Determine message type
-            if message.image:
-                message.message_type = 'image'
-            elif message.video:
-                message.message_type = 'video'
-            elif message.audio:
-                message.message_type = 'audio'
-            elif message.file:
-                message.message_type = 'file'
+
+            # A reply must point at a message in this same conversation.
+            if message.reply_to and message.reply_to.conversation_id != conversation.id:
+                form.add_error('reply_to', 'You can only reply to a message in this conversation.')
             else:
-                message.message_type = 'text'
-            
-            message.save()
-            
-            # Update conversation timestamp
-            conversation.save()
-            
-            # Send notifications to other participants
-            from .utils import create_notification
-            for participant in conversation.participants.exclude(id=request.user.id):
-                create_notification(
-                    recipient=participant,
-                    sender=request.user,
-                    notification_type='direct_message',
-                    message=f"{request.user.username} sent you a message",
-                    direct_message=message
-                )
-            
-            return redirect('conversation_detail', conversation_id=conversation.id)
+                message.conversation = conversation
+                message.sender = request.user
+
+                # Determine message type
+                if message.image:
+                    message.message_type = 'image'
+                elif message.video:
+                    message.message_type = 'video'
+                elif message.audio:
+                    message.message_type = 'audio'
+                elif message.file:
+                    message.message_type = 'file'
+                else:
+                    message.message_type = 'text'
+
+                message.save()
+
+                # Update conversation timestamp
+                conversation.save()
+
+                # Send notifications to other participants
+                from .utils import create_notification
+                for participant in conversation.participants.exclude(id=request.user.id):
+                    create_notification(
+                        recipient=participant,
+                        sender=request.user,
+                        notification_type='direct_message',
+                        message=f"{request.user.username} sent you a message",
+                        direct_message=message
+                    )
+
+                return redirect('conversation_detail', conversation_id=conversation.id)
     else:
         form = DirectMessageForm()
     
     return render(request, 'conversation_detail.html', {
         'conversation': conversation,
-        'messages': messages_list,
+        'chat_messages': messages_list,
         'form': form
     })
 
@@ -597,39 +703,27 @@ def start_conversation(request):
     from .models import Conversation
     
     if request.method == 'POST':
-        try:
-            # Get participants from form data
-            participant_ids = request.POST.getlist('participants')
-            
-            if not participant_ids:
-                messages.error(request, "Please select at least one participant.")
-                return render(request, 'start_conversation.html', {
-                    'form': ConversationForm(current_user=request.user)
-                })
-            
-            # Get participant users
-            participants = User.objects.filter(id__in=participant_ids)
-            
-            if len(participants) == 1:
-                # One-on-one conversation
-                conversation = get_conversation_for_users(request.user, participants[0])
-            else:
-                # Group conversation
-                conversation = Conversation.objects.create(
-                    is_group=True,
-                    group_name=request.POST.get('group_name', '')
-                )
-                
-                # Add participants
-                conversation.participants.add(request.user)
-                conversation.participants.add(*participants)
-            
-            return redirect('conversation_detail', conversation_id=conversation.id)
-            
-        except Exception as e:
-            messages.error(request, f"Error creating conversation: {str(e)}")
-    
-    # GET request or error - show form
+        form = ConversationForm(request.POST, request.FILES, current_user=request.user)
+        if not form.is_valid():
+            return render(request, 'start_conversation.html', {'form': form})
+
+        participants = list(form.cleaned_data['participants'])
+
+        if len(participants) == 1:
+            # One-on-one conversation. Reuse an existing thread when present.
+            conversation = get_conversation_for_users(request.user, participants[0])
+        else:
+            # Group conversation.
+            conversation = Conversation.objects.create(
+                is_group=True,
+                group_name=form.cleaned_data.get('group_name', ''),
+                group_avatar=form.cleaned_data.get('group_avatar'),
+            )
+            conversation.participants.add(request.user, *participants)
+
+        return redirect('conversation_detail', conversation_id=conversation.id)
+
+    # GET request - show form
     form = ConversationForm(current_user=request.user)
     return render(request, 'start_conversation.html', {'form': form})
 
@@ -651,14 +745,22 @@ def hashtag_detail(request, hashtag_name):
     # Filter based on privacy and user permissions
     if request.user.is_authenticated:
         from .models import Follow, Block
-        following = Follow.objects.filter(follower=request.user).values_list('following', flat=True)
-        blocked_users = Block.objects.filter(blocker=request.user).values_list('blocked', flat=True)
+        following_ids = set(
+            Follow.objects.filter(follower=request.user).values_list('following_id', flat=True)
+        )
+        blocked_ids = set(
+            Block.objects.filter(blocker=request.user).values_list('blocked_id', flat=True)
+        )
         
         filtered_tweets = []
         for tweet in tweets:
-            if tweet.user in blocked_users:
+            if tweet.user_id in blocked_ids:
                 continue
-            if tweet.privacy == 'public' or tweet.user == request.user or tweet.user in following:
+            if (
+                tweet.privacy == 'public'
+                or tweet.user_id == request.user.id
+                or tweet.user_id in following_ids
+            ):
                 filtered_tweets.append(tweet)
         tweets = filtered_tweets
     else:
@@ -772,7 +874,7 @@ def advanced_search(request):
         
         # Media filter
         if form.cleaned_data.get('has_media'):
-            query_filters &= ~Q(image='')
+            query_filters &= Q(image__isnull=False) & ~Q(image='')
         
         # Minimum likes filter
         if form.cleaned_data.get('min_likes'):
@@ -816,17 +918,11 @@ def notifications_list(request):
     """List all notifications for the user"""
     from .models import Notification
     
-    # Get all notifications first (without slicing)
-    all_notifications = Notification.objects.filter(
+    # Keep unread notifications unread until the user explicitly marks them as
+    # read, so the "New" label and the navbar badge stay truthful.
+    notifications = Notification.objects.filter(
         recipient=request.user
-    ).select_related('sender', 'tweet__user', 'comment__user').order_by('-created_at')
-    
-    # Mark unread notifications as read BEFORE slicing
-    unread_notifications = all_notifications.filter(is_read=False)
-    unread_notifications.update(is_read=True)
-    
-    # Now slice to get the first 50 notifications
-    notifications = all_notifications[:50]
+    ).select_related('sender', 'tweet__user', 'comment__user').order_by('-created_at')[:50]
     
     return render(request, 'notifications_list.html', {
         'notifications': notifications
@@ -862,6 +958,68 @@ def notifications_count(request):
     return JsonResponse({'count': count})
 
 
+@login_required
+@require_POST
+def mark_all_notifications_read(request):
+    """Mark every unread notification for the current user as read."""
+    from .utils import mark_all_notifications_read as mark_all
+
+    updated = mark_all(request.user)
+    return JsonResponse({'success': True, 'updated': updated})
+
+
+@login_required
+@require_POST
+def handle_notification_follow_request(request, notification_id):
+    """Accept or reject the follow request referenced by a notification."""
+    import json
+
+    from .models import FollowRequest, Notification
+
+    notification = get_object_or_404(
+        Notification,
+        id=notification_id,
+        recipient=request.user,
+        notification_type='follow_request',
+        sender__isnull=False,
+    )
+
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except (ValueError, UnicodeDecodeError):
+        payload = {}
+
+    action = payload.get('action') or request.POST.get('action')
+
+    if action not in {'accept', 'reject'}:
+        return JsonResponse({'error': 'Invalid action'}, status=400)
+
+    follow_request = FollowRequest.objects.filter(
+        from_user=notification.sender,
+        to_user=request.user,
+        status='pending',
+    ).first()
+
+    if not follow_request:
+        return JsonResponse({'error': 'No pending follow request found'}, status=404)
+
+    from .utils import create_notification
+
+    if action == 'accept':
+        follow_request.accept()
+        create_notification(
+            recipient=follow_request.from_user,
+            sender=request.user,
+            notification_type='follow',
+            message=f"{request.user.username} accepted your follow request",
+        )
+    else:
+        follow_request.reject()
+
+    notification.mark_as_read()
+    return JsonResponse({'success': True, 'action': action})
+
+
 # ====================
 # BLOCK AND MUTE VIEWS
 # ====================
@@ -875,15 +1033,19 @@ def block_user(request, username):
         if request.user == user_to_block:
             return JsonResponse({'error': 'You cannot block yourself'}, status=400)
         
-        from .models import Block, Follow
+        from .models import Block, Follow, FollowRequest
         
         # Create block relationship
         Block.objects.get_or_create(blocker=request.user, blocked=user_to_block)
         
-        # Remove any follow relationships
+        # Remove any follow relationships and pending requests in both directions
         Follow.objects.filter(
             Q(follower=request.user, following=user_to_block) |
             Q(follower=user_to_block, following=request.user)
+        ).delete()
+        FollowRequest.objects.filter(
+            Q(from_user=request.user, to_user=user_to_block) |
+            Q(from_user=user_to_block, to_user=request.user)
         ).delete()
         
         return JsonResponse({'success': True, 'message': f'You blocked {username}'})
@@ -983,7 +1145,7 @@ def debug_features(request):
     if not request.user.is_authenticated:
         return HttpResponse("Please log in first.")
     
-    from .models import Notification, Conversation, DirectMessage
+    from .models import Notification, Conversation
     from .templatetags.custom_filters import notification_badge, message_badge
     
     # Get counts
@@ -996,12 +1158,11 @@ def debug_features(request):
     
     # Create test notification if none exist
     if notif_count == 0:
-        from .utils import create_notification
-        create_notification(
+        Notification.objects.create(
             recipient=request.user,
-            sender=request.user,  # Self-notification for testing
-            notification_type='test',
-            message='Test notification created for debugging'
+            sender=None,
+            notification_type='follow',
+            message='Test notification created for debugging',
         )
         notif_count = 1
     

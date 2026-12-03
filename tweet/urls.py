@@ -48,6 +48,8 @@ urlpatterns = [
     path("notifications/", views.notifications_list, name="notifications_list"),
     path("api/notifications/<int:notification_id>/read/", views.mark_notification_read, name="mark_notification_read"),
     path("api/notifications/count/", views.notifications_count, name="notifications_count"),
+    path("api/notifications/mark-all-read/", views.mark_all_notifications_read, name="mark_all_notifications_read"),
+    path("api/notifications/<int:notification_id>/follow-request/", views.handle_notification_follow_request, name="handle_notification_follow_request"),
     
     # Block and Mute URLs
     path("api/block/<str:username>/", views.block_user, name="block_user"),

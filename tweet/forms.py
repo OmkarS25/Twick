@@ -1,7 +1,37 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
-from .models import Tweet, UserProfile, Comment, DirectMessage, Conversation, DirectMessage, Conversation
+from .models import Tweet, UserProfile, Comment, DirectMessage, Conversation
+
+MAX_IMAGE_MB = 5
+
+
+def _validate_upload_type(upload, prefix, allowed_mimes=None, label="file"):
+    """Validate an uploaded file's MIME type when the browser supplied one."""
+    content_type = getattr(upload, "content_type", None)
+    if not content_type:
+        return
+    if allowed_mimes is not None:
+        if content_type not in allowed_mimes:
+            raise forms.ValidationError(f"Please upload a valid {label} file.")
+    elif not content_type.startswith(prefix):
+        raise forms.ValidationError(f"Please upload a valid {label} file.")
+
+
+def _validate_image(upload, max_mb, label="image"):
+    if not upload:
+        return upload
+    # Existing ImageFieldFile objects have no content_type; only validate a
+    # newly uploaded file. (Re-validating an old 3 MB avatar on an unrelated
+    # profile edit would otherwise make the form impossible to save.)
+    if not getattr(upload, "content_type", None):
+        return upload
+    if getattr(upload, "size", 0) > max_mb * 1024 * 1024:
+        raise forms.ValidationError(
+            f"{label.capitalize()} file too large. Please keep it under {max_mb}MB."
+        )
+    _validate_upload_type(upload, "image/", label="image")
+    return upload
 
 class TweetForm(forms.ModelForm):
     class Meta:
@@ -32,17 +62,7 @@ class TweetForm(forms.ModelForm):
         return text.strip()
     
     def clean_image(self):
-        image = self.cleaned_data.get('image')
-        if image:
-            # Only validate newly uploaded files, not existing ImageFieldFile objects
-            if hasattr(image, 'content_type'):
-                # Check file size (limit to 5MB)
-                if image.size > 5 * 1024 * 1024:
-                    raise forms.ValidationError("Image file too large. Please keep it under 5MB.")
-                # Check file type
-                if not image.content_type.startswith('image/'):
-                    raise forms.ValidationError("Please upload a valid image file.")
-        return image
+        return _validate_image(self.cleaned_data.get('image'), MAX_IMAGE_MB, "image")
 
 
 class ReplyForm(forms.ModelForm):
@@ -69,6 +89,9 @@ class ReplyForm(forms.ModelForm):
         if len(text) > 280:
             raise forms.ValidationError("Reply must be 280 characters or less.")
         return text.strip()
+
+    def clean_image(self):
+        return _validate_image(self.cleaned_data.get('image'), MAX_IMAGE_MB, "image")
 
 
 class CommentForm(forms.ModelForm):
@@ -212,26 +235,10 @@ class UserProfileForm(forms.ModelForm):
         }
     
     def clean_avatar(self):
-        avatar = self.cleaned_data.get('avatar')
-        if avatar:
-            # Only validate newly uploaded files, not existing ImageFieldFile objects
-            if hasattr(avatar, 'content_type'):
-                if avatar.size > 2 * 1024 * 1024:  # 2MB
-                    raise forms.ValidationError("Avatar image too large. Please keep it under 2MB.")
-                if not avatar.content_type.startswith('image/'):
-                    raise forms.ValidationError("Please upload a valid image file.")
-        return avatar
+        return _validate_image(self.cleaned_data.get('avatar'), 2, "avatar")
     
     def clean_cover_photo(self):
-        cover_photo = self.cleaned_data.get('cover_photo')
-        if cover_photo:
-            # Only validate newly uploaded files, not existing ImageFieldFile objects
-            if hasattr(cover_photo, 'content_type'):
-                if cover_photo.size > 5 * 1024 * 1024:  # 5MB
-                    raise forms.ValidationError("Cover photo too large. Please keep it under 5MB.")
-                if not cover_photo.content_type.startswith('image/'):
-                    raise forms.ValidationError("Please upload a valid image file.")
-        return cover_photo
+        return _validate_image(self.cleaned_data.get('cover_photo'), 5, "cover photo")
     
     def clean_bio(self):
         bio = self.cleaned_data.get('bio')
@@ -308,43 +315,56 @@ class DirectMessageForm(forms.ModelForm):
         return content
     
     def clean_image(self):
-        image = self.cleaned_data.get('image')
-        if image:
-            if hasattr(image, 'content_type'):
-                if image.size > 10 * 1024 * 1024:  # 10MB
-                    raise forms.ValidationError("Image file too large. Please keep it under 10MB.")
-                if not image.content_type.startswith('image/'):
-                    raise forms.ValidationError("Please upload a valid image file.")
-        return image
+        return _validate_image(self.cleaned_data.get('image'), 10, "image")
     
     def clean_video(self):
         video = self.cleaned_data.get('video')
-        if video:
-            if hasattr(video, 'content_type'):
-                if video.size > 100 * 1024 * 1024:  # 100MB
-                    raise forms.ValidationError("Video file too large. Please keep it under 100MB.")
-                allowed_types = ['video/mp4', 'video/webm', 'video/avi', 'video/mov']
-                if video.content_type not in allowed_types:
-                    raise forms.ValidationError("Please upload a valid video file (MP4, WebM, AVI, MOV).")
+        if video and getattr(video, 'content_type', None):
+            if getattr(video, 'size', 0) > 100 * 1024 * 1024:  # 100MB
+                raise forms.ValidationError("Video file too large. Please keep it under 100MB.")
+            _validate_upload_type(
+                video,
+                "video/",
+                allowed_mimes={
+                    'video/mp4',
+                    'video/webm',
+                    'video/ogg',
+                    'video/x-msvideo',
+                    'video/avi',
+                    'video/quicktime',
+                    'video/mov',
+                },
+                label="video (MP4, WebM, OGG, AVI, MOV)",
+            )
         return video
     
     def clean_audio(self):
         audio = self.cleaned_data.get('audio')
-        if audio:
-            if hasattr(audio, 'content_type'):
-                if audio.size > 50 * 1024 * 1024:  # 50MB
-                    raise forms.ValidationError("Audio file too large. Please keep it under 50MB.")
-                allowed_types = ['audio/mp3', 'audio/wav', 'audio/ogg', 'audio/m4a']
-                if audio.content_type not in allowed_types:
-                    raise forms.ValidationError("Please upload a valid audio file (MP3, WAV, OGG, M4A).")
+        if audio and getattr(audio, 'content_type', None):
+            if getattr(audio, 'size', 0) > 50 * 1024 * 1024:  # 50MB
+                raise forms.ValidationError("Audio file too large. Please keep it under 50MB.")
+            _validate_upload_type(
+                audio,
+                "audio/",
+                allowed_mimes={
+                    'audio/mpeg',
+                    'audio/mp3',
+                    'audio/wav',
+                    'audio/x-wav',
+                    'audio/ogg',
+                    'audio/mp4',
+                    'audio/m4a',
+                    'audio/x-m4a',
+                },
+                label="audio (MP3, WAV, OGG, M4A)",
+            )
         return audio
     
     def clean_file(self):
         file_upload = self.cleaned_data.get('file')
-        if file_upload:
-            if hasattr(file_upload, 'size'):
-                if file_upload.size > 25 * 1024 * 1024:  # 25MB
-                    raise forms.ValidationError("File too large. Please keep it under 25MB.")
+        if file_upload and getattr(file_upload, 'content_type', None):
+            if getattr(file_upload, 'size', 0) > 25 * 1024 * 1024:  # 25MB
+                raise forms.ValidationError("File too large. Please keep it under 25MB.")
         return file_upload
 
 
@@ -384,6 +404,9 @@ class ConversationForm(forms.ModelForm):
         if len(participants) > 50:  # Limit group size
             raise forms.ValidationError("Group cannot have more than 50 participants.")
         return participants
+
+    def clean_group_avatar(self):
+        return _validate_image(self.cleaned_data.get('group_avatar'), 5, "group avatar")
 
 
 # SEARCH FORMS
