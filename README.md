@@ -28,8 +28,8 @@ cp .env.example .env          # Windows: Copy-Item .env.example .env
 docker compose up -d --build
 
 # 3. Open the app
-#    Web:   http://localhost:8500
-#    Admin: http://localhost:8500/admin/
+#    Web:   http://localhost:8080
+#    Admin: http://localhost:8080/admin/
 ```
 
 Migrations run automatically on container startup. Data persists across restarts in the `postgres_data` volume.

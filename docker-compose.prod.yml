@@ -11,7 +11,8 @@ services:
       dockerfile: Dockerfile.prod
     container_name: twick_django_prod
     ports:
-      - "8000:8000"
+      # Host port for Gunicorn. Configurable via WEB_HOST_PORT in .env.
+      - "${WEB_HOST_PORT:-8080}:8000"
     volumes:
       - ./media:/app/media
       - ./staticfiles:/app/staticfiles

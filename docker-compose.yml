@@ -74,8 +74,10 @@ services:
     build: .
     container_name: twick_django
     ports:
-      # Host port 8500 (8000 is in a Windows reserved port range on this machine)
-      - "8500:8000"
+      # Host port for the Django dev server. 8000/8500 can fall into Windows'
+      # dynamically-reserved Hyper-V ranges, so this is configurable via
+      # WEB_HOST_PORT in .env. Default 8080.
+      - "${WEB_HOST_PORT:-8080}:8000"
     volumes:
       # Static files for development. New uploads go to RustFS; the media mount
       # keeps any pre-existing local files readable during the transition.
@@ -89,7 +91,7 @@ services:
       POSTGRES_HOST: db
       # Internal service name for uploads, public host URL for <img>/<video>.
       S3_ENDPOINT_URL: http://rustfs:9000
-      S3_PUBLIC_DOMAIN: ${S3_PUBLIC_DOMAIN:-localhost:9000/twick-media}
+      S3_PUBLIC_DOMAIN: ${S3_PUBLIC_DOMAIN:-localhost:9002/twick-media}
       S3_PUBLIC_PROTOCOL: "http:"
       S3_BUCKET: ${S3_BUCKET:-twick-media}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-twick}
